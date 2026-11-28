@@ -1,0 +1,371 @@
+{
+ "source": "NCI Imaging Data Commons (IDC), public bucket idc-open-data",
+ "series": [
+  {
+   "collection": "lidc_idri",
+   "patientId": "LIDC-IDRI-0365",
+   "studyUid": "1.3.6.1.4.1.14519.5.2.1.6279.6001.212341120080087350703610584139",
+   "seriesUid": "1.3.6.1.4.1.14519.5.2.1.6279.6001.207544473852086582434957174616",
+   "modality": "CT",
+   "seriesNumber": "3175",
+   "seriesDescription": "ThoraxRoutine  3.0  B31f",
+   "instances": 101,
+   "sizeMB": 53.2,
+   "license": "CC BY 3.0",
+   "doi": "10.7937/k9/tcia.2015.lo9ql9sx",
+   "s3": "s3://idc-open-data/e3d2e8a0-f0e0-47f9-ae64-a5d221ee8f62/*",
+   "ts": "Implicit VR Little Endian"
+  },
+  {
+   "collection": "lidc_idri",
+   "patientId": "LIDC-IDRI-0219",
+   "studyUid": "1.3.6.1.4.1.14519.5.2.1.6279.6001.335762893035822624752861355820",
+   "seriesUid": "1.3.6.1.4.1.14519.5.2.1.6279.6001.187709112896708878656939174714",
+   "modality": "DX",
+   "seriesNumber": "3186",
+   "seriesDescription": "",
+   "instances": 1,
+   "sizeMB": 7.0,
+   "license": "CC BY 3.0",
+   "doi": "10.7937/k9/tcia.2015.lo9ql9sx",
+   "s3": "s3://idc-open-data/9eba094e-3c7f-4613-ac51-20ef76e6e57d/*",
+   "ts": "Explicit VR Little Endian"
+  },
+  {
+   "collection": "hcc_tace_seg",
+   "patientId": "HCC_015",
+   "studyUid": "1.3.6.1.4.1.14519.5.2.1.1706.8374.179303112206650694059322638037",
+   "seriesUid": "1.3.6.1.4.1.14519.5.2.1.1706.8374.154647594758686099164208076433",
+   "modality": "CT",
+   "seriesNumber": "103",
+   "seriesDescription": "LIVER 3 PHASE (AP)",
+   "instances": 63,
+   "sizeMB": 33.2,
+   "license": "CC BY 4.0",
+   "doi": "10.7937/tcia.5fna-0924",
+   "s3": "s3://idc-open-data/db2eff26-fde8-40e2-baa8-e0a8ba3dec58/*",
+   "ts": "Explicit VR Little Endian"
+  },
+  {
+   "collection": "hcc_tace_seg",
+   "patientId": "HCC_015",
+   "studyUid": "1.3.6.1.4.1.14519.5.2.1.1706.8374.179303112206650694059322638037",
+   "seriesUid": "1.3.6.1.4.1.14519.5.2.1.1706.8374.724912092432506677547285814354",
+   "modality": "CT",
+   "seriesNumber": "2",
+   "seriesDescription": "PRE LIVER",
+   "instances": 39,
+   "sizeMB": 20.5,
+   "license": "CC BY 4.0",
+   "doi": "10.7937/tcia.5fna-0924",
+   "s3": "s3://idc-open-data/f1c3e576-df56-4149-a149-345add80c7a8/*",
+   "ts": "Explicit VR Little Endian"
+  },
+  {
+   "collection": "hcc_tace_seg",
+   "patientId": "HCC_015",
+   "studyUid": "1.3.6.1.4.1.14519.5.2.1.1706.8374.201449857911746588486955464482",
+   "seriesUid": "1.3.6.1.4.1.14519.5.2.1.1706.8374.233008122906404934405393444492",
+   "modality": "CT",
+   "seriesNumber": "103",
+   "seriesDescription": "LIVER 3 PHASE (AP)",
+   "instances": 62,
+   "sizeMB": 32.7,
+   "license": "CC BY 4.0",
+   "doi": "10.7937/tcia.5fna-0924",
+   "s3": "s3://idc-open-data/ae1d957e-8130-4138-81ee-527bbc2d4dc5/*",
+   "ts": "Explicit VR Little Endian"
+  },
+  {
+   "collection": "hcc_tace_seg",
+   "patientId": "HCC_015",
+   "studyUid": "1.3.6.1.4.1.14519.5.2.1.1706.8374.201449857911746588486955464482",
+   "seriesUid": "1.3.6.1.4.1.14519.5.2.1.1706.8374.311174725877785598164032836597",
+   "modality": "CT",
+   "seriesNumber": "2",
+   "seriesDescription": "PRE LIVER",
+   "instances": 22,
+   "sizeMB": 11.6,
+   "license": "CC BY 4.0",
+   "doi": "10.7937/tcia.5fna-0924",
+   "s3": "s3://idc-open-data/fd0199d5-8700-483e-8fc9-736511b30772/*",
+   "ts": "Explicit VR Little Endian"
+  },
+  {
+   "collection": "prostatex",
+   "patientId": "ProstateX-0180",
+   "studyUid": "1.3.6.1.4.1.14519.5.2.1.7311.5101.246406315174865752903073448105",
+   "seriesUid": "1.3.6.1.4.1.14519.5.2.1.7311.5101.115597013824682917210127113070",
+   "modality": "MR",
+   "seriesNumber": "7",
+   "seriesDescription": "ep2d_diff_tra_DYNDIST_ADC",
+   "instances": 19,
+   "sizeMB": 0.5,
+   "license": "CC BY 3.0",
+   "doi": "10.7937/k9tcia.2017.murs5cl",
+   "s3": "s3://idc-open-data/3928e70c-9c9d-40d7-93bf-cf5ab9f6787d/*",
+   "ts": "Explicit VR Little Endian"
+  },
+  {
+   "collection": "prostatex",
+   "patientId": "ProstateX-0180",
+   "studyUid": "1.3.6.1.4.1.14519.5.2.1.7311.5101.246406315174865752903073448105",
+   "seriesUid": "1.3.6.1.4.1.14519.5.2.1.7311.5101.120912832274699040573941891742",
+   "modality": "MR",
+   "seriesNumber": "5",
+   "seriesDescription": "t2_tse_cor",
+   "instances": 15,
+   "sizeMB": 3.1,
+   "license": "CC BY 3.0",
+   "doi": "10.7937/k9tcia.2017.murs5cl",
+   "s3": "s3://idc-open-data/723fef34-6840-4acd-9021-00747a82d116/*",
+   "ts": "Explicit VR Little Endian"
+  },
+  {
+   "collection": "prostatex",
+   "patientId": "ProstateX-0180",
+   "studyUid": "1.3.6.1.4.1.14519.5.2.1.7311.5101.246406315174865752903073448105",
+   "seriesUid": "1.3.6.1.4.1.14519.5.2.1.7311.5101.282660173386701921597419828206",
+   "modality": "MR",
+   "seriesNumber": "8",
+   "seriesDescription": "ep2d_diff_tra_DYNDISTCALC_BVAL",
+   "instances": 19,
+   "sizeMB": 0.5,
+   "license": "CC BY 3.0",
+   "doi": "10.7937/k9tcia.2017.murs5cl",
+   "s3": "s3://idc-open-data/0933f354-3a74-446b-ab98-4943ef43e2e6/*",
+   "ts": "Explicit VR Little Endian"
+  },
+  {
+   "collection": "prostatex",
+   "patientId": "ProstateX-0180",
+   "studyUid": "1.3.6.1.4.1.14519.5.2.1.7311.5101.246406315174865752903073448105",
+   "seriesUid": "1.3.6.1.4.1.14519.5.2.1.7311.5101.332566140060994377229163220976",
+   "modality": "MR",
+   "seriesNumber": "3",
+   "seriesDescription": "t2_tse_sag",
+   "instances": 19,
+   "sizeMB": 4.0,
+   "license": "CC BY 3.0",
+   "doi": "10.7937/k9tcia.2017.murs5cl",
+   "s3": "s3://idc-open-data/7fd2d222-d116-4942-aae8-2d054b67334e/*",
+   "ts": "Explicit VR Little Endian"
+  },
+  {
+   "collection": "prostatex",
+   "patientId": "ProstateX-0180",
+   "studyUid": "1.3.6.1.4.1.14519.5.2.1.7311.5101.246406315174865752903073448105",
+   "seriesUid": "1.3.6.1.4.1.14519.5.2.1.7311.5101.900876193912787500283738398795",
+   "modality": "MR",
+   "seriesNumber": "4",
+   "seriesDescription": "t2_tse_tra",
+   "instances": 19,
+   "sizeMB": 5.7,
+   "license": "CC BY 3.0",
+   "doi": "10.7937/k9tcia.2017.murs5cl",
+   "s3": "s3://idc-open-data/ca292ebc-2b45-40e7-b5d0-28d00e60527c/*",
+   "ts": "Explicit VR Little Endian"
+  },
+  {
+   "collection": "remind",
+   "patientId": "ReMIND-017",
+   "studyUid": "1.3.6.1.4.1.14519.5.2.1.168115767687793748770868107441780588074",
+   "seriesUid": "1.3.6.1.4.1.14519.5.2.1.228330710046501308647136148874125624670",
+   "modality": "MR",
+   "seriesNumber": "1",
+   "seriesDescription": "2D_AX_T2",
+   "instances": 38,
+   "sizeMB": 5.1,
+   "license": "CC BY 4.0",
+   "doi": "10.7937/3rag-d070",
+   "s3": "s3://idc-open-data/4c91dca7-e6a5-4e6e-b258-ef71e9f48310/*",
+   "ts": "Implicit VR Little Endian"
+  },
+  {
+   "collection": "remind",
+   "patientId": "ReMIND-017",
+   "studyUid": "1.3.6.1.4.1.14519.5.2.1.168115767687793748770868107441780588074",
+   "seriesUid": "1.3.6.1.4.1.14519.5.2.1.36672347871122905098805693767893938645",
+   "modality": "MR",
+   "seriesNumber": "3",
+   "seriesDescription": "3D_AX_T1_postcontrast",
+   "instances": 176,
+   "sizeMB": 20.6,
+   "license": "CC BY 4.0",
+   "doi": "10.7937/3rag-d070",
+   "s3": "s3://idc-open-data/901ab901-300a-4a66-9ebd-81fb58ba8eb0/*",
+   "ts": "Implicit VR Little Endian"
+  },
+  {
+   "collection": "remind",
+   "patientId": "ReMIND-017",
+   "studyUid": "1.3.6.1.4.1.14519.5.2.1.168115767687793748770868107441780588074",
+   "seriesUid": "1.3.6.1.4.1.14519.5.2.1.46186573143744896371069467383948388708",
+   "modality": "MR",
+   "seriesNumber": "2",
+   "seriesDescription": "2D_AX_T2_FLAIR",
+   "instances": 38,
+   "sizeMB": 4.3,
+   "license": "CC BY 4.0",
+   "doi": "10.7937/3rag-d070",
+   "s3": "s3://idc-open-data/807786d9-4d00-4ebc-8517-1f3ccb990593/*",
+   "ts": "Implicit VR Little Endian"
+  },
+  {
+   "collection": "nlst",
+   "patientId": "112329",
+   "studyUid": "1.2.840.113654.2.55.214307044253541960691503575688637815485",
+   "seriesUid": "1.2.840.113654.2.55.91861816581682826152098180951110178306",
+   "modality": "CT",
+   "seriesNumber": "6750",
+   "seriesDescription": "2,OPA,PH,MX8000,A,300,3.2,120,40,na,na",
+   "instances": 90,
+   "sizeMB": 47.4,
+   "license": "CC BY 4.0",
+   "doi": "10.7937/tcia.hmq8-j677",
+   "s3": "s3://idc-open-data/8849b3cf-5413-4b17-a069-3fe5c1736b1f/*",
+   "ts": "Explicit VR Little Endian"
+  },
+  {
+   "collection": "nlst",
+   "patientId": "112329",
+   "studyUid": "1.2.840.113654.2.55.40749398805469959202491923643901693673",
+   "seriesUid": "1.2.840.113654.2.55.10747688932401535726689104269567066608",
+   "modality": "CT",
+   "seriesNumber": "8059",
+   "seriesDescription": "1,OPA,PH,MX8000,A,292,3.2,120,40,na,na",
+   "instances": 93,
+   "sizeMB": 49.0,
+   "license": "CC BY 4.0",
+   "doi": "10.7937/tcia.hmq8-j677",
+   "s3": "s3://idc-open-data/0794434b-e99b-4925-98bc-f1d8f20da61f/*",
+   "ts": "Explicit VR Little Endian"
+  },
+  {
+   "collection": "tcga_kirc",
+   "patientId": "TCGA-B8-5165",
+   "studyUid": "1.3.6.1.4.1.14519.5.2.1.8421.4004.127829839942167894799418744170",
+   "seriesUid": "1.3.6.1.4.1.14519.5.2.1.8421.4004.953785893480424599796561682339",
+   "modality": "CT",
+   "seriesNumber": "2",
+   "seriesDescription": "I- Kidneys  5.0  B31f",
+   "instances": 46,
+   "sizeMB": 24.3,
+   "license": "CC BY 3.0",
+   "doi": "10.7937/k9/tcia.2016.v6pbvtdr",
+   "s3": "s3://idc-open-data/517b99ba-8338-4941-8e24-4fb38f0cc8fc/*",
+   "ts": "Explicit VR Little Endian"
+  },
+  {
+   "collection": "tcga_kirc",
+   "patientId": "TCGA-B8-5165",
+   "studyUid": "1.3.6.1.4.1.14519.5.2.1.8421.4004.448723269433339768949624321003",
+   "seriesUid": "1.3.6.1.4.1.14519.5.2.1.8421.4004.137820108897901788087101839456",
+   "modality": "CT",
+   "seriesNumber": "5",
+   "seriesDescription": "Nephrographic  5.0  B31f",
+   "instances": 47,
+   "sizeMB": 24.8,
+   "license": "CC BY 3.0",
+   "doi": "10.7937/k9/tcia.2016.v6pbvtdr",
+   "s3": "s3://idc-open-data/7bf33d74-fa0c-4321-af05-9a5ea4b85700/*",
+   "ts": "Explicit VR Little Endian"
+  },
+  {
+   "collection": "vestibular_schwannoma_mc_rc",
+   "patientId": "VS-MC-RC-016",
+   "studyUid": "1.3.6.1.4.1.14519.5.2.1.103278081619470615152013620115866060827",
+   "seriesUid": "1.3.6.1.4.1.14519.5.2.1.12042628594851132142538691980351984595",
+   "modality": "MR",
+   "seriesNumber": "5",
+   "seriesDescription": "_T1_t1_vibe_fs_tra",
+   "instances": 36,
+   "sizeMB": 14.3,
+   "license": "CC BY 4.0",
+   "doi": "10.7937/hrzh-2n82",
+   "s3": "s3://idc-open-data/33d41625-8f0b-4f1a-8810-c5e18ee744c5/*",
+   "ts": "Explicit VR Little Endian"
+  },
+  {
+   "collection": "vestibular_schwannoma_mc_rc",
+   "patientId": "VS-MC-RC-016",
+   "studyUid": "1.3.6.1.4.1.14519.5.2.1.194174137775118653064474176706681890587",
+   "seriesUid": "1.3.6.1.4.1.14519.5.2.1.121938504451059470073747057197284728978",
+   "modality": "MR",
+   "seriesNumber": "5",
+   "seriesDescription": "_T1_t1_vibe_fs_tra",
+   "instances": 36,
+   "sizeMB": 14.3,
+   "license": "CC BY 4.0",
+   "doi": "10.7937/hrzh-2n82",
+   "s3": "s3://idc-open-data/0d765c7d-14c0-4e86-b745-261d175333ad/*",
+   "ts": "Explicit VR Little Endian"
+  }
+ ],
+ "cases": [
+  {
+   "patientId": "HCC_015",
+   "no": 1,
+   "region": {
+    "de": "Abdomen (Leber)",
+    "en": "Abdomen (liver)"
+   }
+  },
+  {
+   "patientId": "LIDC-IDRI-0365",
+   "no": 2,
+   "region": {
+    "de": "Thorax",
+    "en": "Chest"
+   }
+  },
+  {
+   "patientId": "ReMIND-017",
+   "no": 3,
+   "region": {
+    "de": "Schädel (Hirn)",
+    "en": "Head (brain)"
+   }
+  },
+  {
+   "patientId": "LIDC-IDRI-0219",
+   "no": 4,
+   "region": {
+    "de": "Thorax",
+    "en": "Chest"
+   }
+  },
+  {
+   "patientId": "112329",
+   "no": 5,
+   "region": {
+    "de": "Thorax",
+    "en": "Chest"
+   }
+  },
+  {
+   "patientId": "TCGA-B8-5165",
+   "no": 6,
+   "region": {
+    "de": "Abdomen (Nieren)",
+    "en": "Abdomen (kidneys)"
+   }
+  },
+  {
+   "patientId": "VS-MC-RC-016",
+   "no": 7,
+   "region": {
+    "de": "Schädel (Kleinhirnbrückenwinkel)",
+    "en": "Head (cerebellopontine angle)"
+   }
+  },
+  {
+   "patientId": "ProstateX-0180",
+   "no": 8,
+   "region": {
+    "de": "Becken (Prostata)",
+    "en": "Pelvis (prostate)"
+   }
+  }
+ ]
+}
