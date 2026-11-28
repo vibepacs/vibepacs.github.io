@@ -10,7 +10,7 @@ export function reportText(study, r) {
   const p = study.patient;
   const site = getSite();
   return [
-    ...(site.institution ? [`${site.institution} · ${loc(site.department)}`, ''] : []),
+    ...(site.institution ? [[site.institution, loc(site.department)].filter(Boolean).join(' · '), ''] : []),
     `${T('Patient', 'Patient')}: ${p.name} (ID ${p.id})${p.sex ? ', ' + p.sex : ''}${p.age ? ', ' + p.age : ''}`,
     `${T('Untersuchung', 'Study')}: ${study.modalities.join('/')} ${study.description || ''}, ${fmtDate(study.date)}, ${T('Auftrag', 'Acc.')} ${study.accession || '–'}`,
     '', `${T('KLINISCHE ANGABEN / FRAGESTELLUNG', 'CLINICAL INFORMATION')}\n${r.indication || '–'}`,

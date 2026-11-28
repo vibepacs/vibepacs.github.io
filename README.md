@@ -55,7 +55,7 @@ local mode: the evaluation is kept in the browser, queued for upload and offered
 ## Adapting it to a department
 
 `config/site.json` sets product and institution name, accent colour, CT window presets and the
-report footer. The shipped example uses a fictitious hospital. Report templates and the
+report footer. The shipped configuration uses the neutral name "Vibe Radiology". Report templates and the
 evaluation protocol are in `js/protocol.js`.
 
 ## Demo data

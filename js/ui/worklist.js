@@ -148,7 +148,7 @@ export function worklistScreen(root, nav, rerender) {
 
   root.append(h('div.page.worklist',
     h('header.page-head',
-      h('div.logo.small', h('span.logo-mark', '◧'), h('div', h('h1', getSite().product), getSite().institution ? h('small.inst', `${getSite().institution} · ${loc(getSite().department)}`) : null)),
+      h('div.logo.small', h('span.logo-mark', '◧'), h('div', h('h1', getSite().product), getSite().institution ? h('small.inst', [getSite().institution, loc(getSite().department)].filter(Boolean).join(' · ')) : null)),
       h('span.warn-chip', T('Nicht für die klinische Diagnostik', 'Not for clinical use')),
       h('div.spacer'),
       h('button.primary', { onclick: () => nav('#/evaluation') }, `${T('Bewertung', 'Evaluation')} (${nDone}/${TASKS().length})`),

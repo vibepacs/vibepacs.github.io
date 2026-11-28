@@ -1,11 +1,8 @@
 {
   "product": "VibePACS",
-  "institution": "Lindenhöhe-Klinikum",
-  "department": {
-    "de": "Institut für Diagnostische und Interventionelle Radiologie",
-    "en": "Department of Diagnostic and Interventional Radiology"
-  },
-  "fictitious": true,
+  "institution": "Vibe Radiology",
+  "department": "",
+  "fictitious": false,
   "accent": "#47808d",
   "accentText": "#8cc3cf",
   "ctPresets": [
@@ -47,8 +44,8 @@
     }
   ],
   "reportFooter": {
-    "de": "Lindenhöhe-Klinikum (fiktive Einrichtung) · Forschungsprototyp, kein Medizinprodukt",
-    "en": "Lindenhöhe-Klinikum (fictitious institution) · research prototype, not a medical device"
+    "de": "Vibe Radiology · Forschungsprototyp, kein Medizinprodukt",
+    "en": "Vibe Radiology · research prototype, not a medical device"
   },
   "demoLogin": {
     "user": "demo",

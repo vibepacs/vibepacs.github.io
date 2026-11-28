@@ -15,7 +15,7 @@ export function loginScreen(root, nav, rerender) {
     if (!s) { err.textContent = T('Kennung oder Passwort falsch.', 'Wrong user ID or password.'); pass.value = ''; pass.focus(); return; }
     nav('#/worklist');
   } },
-    h('div.logo', h('span.logo-mark', '◧'), h('div', h('h1', getSite().product), getSite().institution ? h('p.inst', getSite().institution, h('br'), loc(getSite().department)) : null, h('p', T('Vollständig KI-generiertes, browserbasiertes PACS – Machbarkeitsstudie', 'Entirely AI-generated, browser-based PACS – feasibility study')))),
+    h('div.logo', h('span.logo-mark', '◧'), h('div', h('h1', getSite().product), getSite().institution ? h('p.inst', getSite().institution, loc(getSite().department) ? [h('br'), loc(getSite().department)] : null) : null, h('p', T('Vollständig KI-generiertes, browserbasiertes PACS – Machbarkeitsstudie', 'Entirely AI-generated, browser-based PACS – feasibility study')))),
     h('div.login-label', T('Anmeldung für Rater', 'Rater sign-in')),
     user, pass, err, submit,
     getSite().demoLogin ? h('div.demo-box',
