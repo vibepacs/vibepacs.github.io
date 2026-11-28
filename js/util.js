@@ -59,11 +59,11 @@ export function download(name, content, type = 'application/json') {
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 
-export function modal(title, body, { wide = false, onClose } = {}) {
+export function modal(title, body, { wide = false, onClose, cls = '' } = {}) {
   const close = () => { back.remove(); document.removeEventListener('keydown', onKey, true); onClose?.(); };
   const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
   const back = h('div.modal-back', { onpointerdown: (e) => { if (e.target === back) close(); } },
-    h(`div.modal${wide ? '.wide' : ''}`, { role: 'dialog', 'aria-label': title },
+    h(`div.modal${wide ? '.wide' : ''}${cls ? '.' + cls : ''}`, { role: 'dialog', 'aria-label': title },
       h('div.modal-head', h('h2', title), h('button.icon', { onclick: close, title: T('Schließen', 'Close') }, '✕')),
       h('div.modal-body', body)));
   document.addEventListener('keydown', onKey, true);

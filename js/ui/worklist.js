@@ -160,7 +160,7 @@ export function worklistScreen(root, nav, rerender) {
       h('div.logo.small', h('span.logo-mark', '◧'), h('div', h('h1', getSite().product), getSite().institution ? h('small.inst', [getSite().institution, loc(getSite().department)].filter(Boolean).join(' · ')) : null)),
       h('span.warn-chip', T('Nicht für die klinische Diagnostik', 'Not for clinical use')),
       h('div.spacer'),
-      h('button.primary', { onclick: () => nav('#/evaluation') }, `${T('Bewertung', 'Evaluation')} (${nDone}/${TASKS().length})`),
+      h('button.primary.eval-btn', { onclick: () => nav('#/evaluation') }, `${T('Bewertung', 'Evaluation')} (${nDone}/${TASKS().length})`),
       user.role === 'admin' ? h('button', { onclick: () => nav('#/admin') }, T('Verwaltung', 'Admin')) : null,
       h('button', { onclick: about }, T('Info', 'About')),
       h('button', { onclick: () => { setLang(getLang() === 'de' ? 'en' : 'de'); rerender(); } }, getLang() === 'de' ? 'EN' : 'DE'),

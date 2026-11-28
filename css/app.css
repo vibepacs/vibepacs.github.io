@@ -160,3 +160,23 @@ tr.strow td { background: transparent; font-size: 13px; } td.sub { padding-left:
 .twisty { display: inline-block; width: 18px; color: var(--accent-text); } .branch { display: inline-block; width: 20px; color: var(--muted); }
 .pid { margin-left: 10px; font-size: 11px; } .stack { display: inline-grid; place-items: center; min-width: 22px; height: 22px; border-radius: 11px; background: var(--panel2); border: 1px solid var(--line); font-weight: 700; font-size: 12px; }
 .mod.light { background: var(--panel2); font-weight: 500; }
+
+/* Everything that belongs to the evaluation is set on a solid accent background. */
+.eval { --ev-ink: #ffffff; --ev-soft: #e3eef0; --ev-field: rgba(0, 0, 0, .28); --ev-line: rgba(255, 255, 255, .38); }
+.modal.eval, .tasks.eval, .page.eval section, .page.eval .notice { background: var(--accent); color: var(--ev-ink); border-color: transparent; }
+.tasks.eval { margin: -10px -12px -20px; padding: 10px 12px 20px; min-height: 100%; }
+.modal.eval .modal-head { border-bottom-color: var(--ev-line); } .modal.eval .icon { color: var(--ev-ink); }
+.eval h2, .eval h3, .eval label, .eval .muted, .eval .task-label, .eval .scale small, .eval .task p { color: var(--ev-soft); }
+.eval h2, .eval .task-title b { color: var(--ev-ink); }
+.eval .task { background: rgba(0, 0, 0, .16); border-color: var(--ev-line); border-left-color: var(--ev-line); color: var(--ev-ink); }
+.eval .task.done { border-left-color: #ffffff; border-left-width: 5px; }
+.eval .pill { border-color: var(--ev-line); color: var(--ev-ink); background: var(--ev-field); }
+.eval .scale label span { background: var(--ev-field); border-color: var(--ev-line); color: var(--ev-ink); }
+.eval .scale input:checked + span { background: #ffffff; color: var(--accent); border-color: #ffffff; }
+.eval input[type=text], .eval input[type=number], .eval select, .eval textarea { background: var(--ev-field); border-color: var(--ev-line); color: var(--ev-ink); }
+.eval input::placeholder { color: var(--ev-soft); opacity: .8; }
+.eval .q { border-top-color: var(--ev-line); }
+.eval button.primary { background: #ffffff; color: var(--accent); border-color: #ffffff; }
+.eval .badge, .eval .report-head .muted { color: var(--ev-ink); }
+.eval input:focus, .eval textarea:focus, .eval select:focus, .eval button:focus-visible, .eval .scale input:focus-visible + span { outline-color: #ffffff; }
+.side-tabs button.eval-tab { background: var(--accent); color: #ffffff; } .side-tabs button.eval-tab.on { border-bottom-color: #ffffff; }

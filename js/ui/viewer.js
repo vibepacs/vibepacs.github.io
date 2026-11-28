@@ -475,7 +475,7 @@ export function viewerScreen(root, studyUid, params, nav) {
     const body = h('div.side-body');
     const head = h('div.side-tabs');
     const draw = () => {
-      head.replaceChildren(...tabs.map(([id, name]) => h(`button${current === id ? '.on' : ''}`, { onclick: () => { current = id; setPref('sideTab', id); draw(); } }, name)));
+      head.replaceChildren(...tabs.map(([id, name]) => h(`button${current === id ? '.on' : ''}${id === 'tasks' ? '.eval-tab' : ''}`, { onclick: () => { current = id; setPref('sideTab', id); draw(); } }, name)));
       body.replaceChildren();
       if (current === 'report') body.append(reportPanel(study, priors, { measurements, measurementText }));
       else if (current === 'tasks') body.append(taskPanel(nav));

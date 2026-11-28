@@ -60,7 +60,7 @@ export function caseDebrief(study, hasPrior, done) {
   const close = modal(T('Bewertung zu diesem Fall', 'Evaluation of this case') + ` – ${study.patient.name}`, [
     h('p.muted', T('Bitte bewerten Sie kurz, was Sie in diesem Fall bearbeitet haben. Nicht Bearbeitetes können Sie offen lassen; es wird beim nächsten Schließen erneut angeboten.', 'Please rate what you worked on in this case. Leave untouched tasks open; they are offered again the next time you close the case.')),
     ...reg.map((c) => registrationCard(c, ev, 'd')), ...tasks.map((t) => taskCard(t, ev, true)),
-    h('div.row', h('button.primary', { onclick: finish }, T('Speichern und weiter', 'Save and continue')))], { wide: true, onClose: finish });
+    h('div.row', h('button.primary', { onclick: finish }, T('Speichern und weiter', 'Save and continue')))], { wide: true, onClose: finish, cls: 'eval' });
 }
 
 /** Compact checklist for the viewer side panel. */
@@ -69,7 +69,7 @@ export function taskPanel(nav) {
   const tasks = TASKS();
   const done = () => tasks.filter((t) => ev.tasks[t.id]?.done && ev.tasks[t.id]?.rating).length;
   const counter = h('span.muted', '');
-  const box = h('div.tasks', { onchange: () => { counter.textContent = `${done()}/${tasks.length}`; } },
+  const box = h('div.tasks.eval', { onchange: () => { counter.textContent = `${done()}/${tasks.length}`; } },
     h('div.report-head', h('h3', T('Testaufgaben', 'Test tasks')), counter),
     h('p.muted', T('Bitte bearbeiten Sie die Aufgaben und bewerten Sie jede direkt. Der Abschlussfragebogen folgt unter „Bewertung“.', 'Please work through the tasks and rate each one directly. The final questionnaire follows under "Evaluation".')),
     tasks.map((t) => taskCard(t, ev, true)),
@@ -82,7 +82,7 @@ export function taskPanel(nav) {
 export function evaluationScreen(root, nav) {
   const ev = getEvaluation();
   const user = currentUser();
-  const page = h('div.page');
+  const page = h('div.page.eval');
   const render = () => {
     const missing = () => {
       const m = [];
