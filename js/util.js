@@ -1,9 +1,10 @@
 // Small shared helpers: i18n, DOM construction, formatting, vector math.
-let lang = 'de';
-try { lang = localStorage.getItem('vp.lang') || ((navigator.language || 'de').startsWith('de') ? 'de' : 'en'); } catch { /* storage unavailable */ }
+let lang = 'en';
+// English is the default; a reader's explicit choice is remembered.
+try { lang = localStorage.getItem('vp.lang.choice') || 'en'; } catch { /* storage unavailable */ }
 
 export const getLang = () => lang;
-export function setLang(l) { lang = l; try { localStorage.setItem('vp.lang', l); } catch { /* ignore */ } }
+export function setLang(l) { lang = l; try { localStorage.setItem('vp.lang.choice', l); } catch { /* ignore */ } }
 /** Inline translation: T('Befund', 'Report'). */
 export const T = (de, en) => (lang === 'de' ? de : en);
 

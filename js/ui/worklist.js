@@ -1,6 +1,6 @@
 // Worklist: searchable, sortable study list with report status and local DICOM import.
 import { T, h, toast, modal, fmtDate, fmtTime, getLang, setLang } from '../util.js';
-import { allStudies, importFiles, removeLocalStudy, priorsOf } from '../archive.js';
+import { allStudies, importFiles, removeLocalStudy } from '../archive.js';
 import { getReports, getEvaluation, audit, countUse, remoteConfigured, getPrefs, setPref } from '../store.js';
 import { currentUser, logout } from '../auth.js';
 import { TASKS } from '../protocol.js';
@@ -12,51 +12,97 @@ const regionText = (s) => loc(s.region) || '–';
 
 export function worklistScreen(root, nav, rerender) {
   const user = currentUser();
-  const f = { q: '', modality: '', status: '', sort: getPrefs().wlSort2 || 'no', dir: getPrefs().wlDir2 || 1 };
+  const f = { q: '', modality: '', status: '', sort: getPrefs().wlSort3 || 'no', dir: getPrefs().wlDir3 || 1 };
   const tbody = h('tbody');
   const count = h('span.muted');
+  const expanded = new Set(getPrefs().wlOpen || []);
   let selected = 0, rows = [];
 
   const statusOf = (s) => getReports()[s.uid]?.status || 'new';
   const statusLabel = { new: T('Unbefundet', 'Unread'), draft: T('Entwurf', 'Draft'), final: T('Freigegeben', 'Final') };
+  const images = (s) => s.series.reduce((a, r) => a + r.instances.length, 0);
+  const uniq = (a) => [...new Set(a.filter(Boolean))];
+  // Sortable columns act on the patient level; studies inside a patient are always newest first.
   const cols = [
-    ['no', T('Nr.', 'No.'), (s) => (s.caseNo || 999) * 1e9 - Number(s.date || 0)], ['status', T('Status', 'Status'), (s) => statusOf(s)],
-    ['name', T('Patient', 'Patient'), (s) => (s.caseNo || 999) * 1e9 - Number(s.date || 0)],
-    ['mod', T('Modalität', 'Modality'), (s) => modalityText(s)], ['region', T('Körperregion', 'Body region'), (s) => regionText(s)],
-    ['date', T('Datum', 'Date'), (s) => s.date + (s.time || '')], ['desc', T('Untersuchung', 'Study description'), (s) => s.description || ''],
-    ['sex', T('G/Alter', 'Sex/age'), (s) => `${s.patient.sex || ''} ${s.patient.age || ''}`],
-    ['n', T('Serien/Bilder', 'Series/images'), (s) => s.series.reduce((a, r) => a + r.instances.length, 0)],
-    ['pid', T('Patienten-ID', 'Patient ID'), (s) => s.patient.id], ['src', T('Quelle', 'Source'), (s) => (s.local ? T('lokal', 'local') : s.collection || '')],
+    ['no', T('Nr.', 'No.'), (g) => g.no], ['name', T('Patient', 'Patient'), (g) => g.no],
+    ['mod', T('Modalität', 'Modality'), (g) => g.modality], ['region', T('Körperregion', 'Body region'), (g) => g.region],
+    ['n', T('Untersuchungen', 'Studies'), (g) => g.studies.length], ['date', T('Letzte Untersuchung', 'Latest study'), (g) => g.studies[0].date],
+    ['sex', T('G/Alter', 'Sex/age'), (g) => g.sexAge], ['status', T('Status', 'Status'), (g) => g.unread],
   ];
 
-  function fill() {
+  function groups() {
     const q = f.q.trim().toLowerCase();
+    const by = new Map();
+    for (const s of allStudies()) {
+      const key = s.patient.id || s.uid;
+      if (!by.has(key)) by.set(key, []);
+      by.get(key).push(s);
+    }
+    const out = [];
+    for (const [key, all] of by) {
+      all.sort((a, b) => (b.date + (b.time || '')).localeCompare(a.date + (a.time || '')));
+      const text = all.map((s) => [s.patient.name, s.patient.id, s.description, s.accession, s.collection, modalityText(s), regionText(s), s.modalities.join(' '), s.series.map((r) => r.description).join(' ')].join(' ')).join(' ').toLowerCase();
+      if (q && !text.includes(q)) continue;
+      const studies = all.filter((s) => (!f.modality || s.modalities.includes(f.modality)) && (!f.status || statusOf(s) === f.status));
+      if (!studies.length) continue;
+      const first = studies[0];
+      out.push({ key, studies, no: first.caseNo ?? 999, name: first.patient.name, id: first.patient.id,
+        modality: uniq(studies.map(modalityText)).join(', '), region: uniq(studies.map(regionText)).join(', '),
+        sexAge: `${first.patient.sex || ''} ${first.patient.age || ''}`.trim(), unread: studies.filter((s) => statusOf(s) !== 'final').length,
+        local: first.local });
+    }
     const get = cols.find((c) => c[0] === f.sort)[2];
-    rows = allStudies().filter((s) => (!q || [s.patient.name, s.patient.id, s.description, s.accession, s.collection, s.modalities.join(' '), modalityText(s), regionText(s), s.series.map((r) => r.description).join(' ')].join(' ').toLowerCase().includes(q))
-      && (!f.modality || s.modalities.includes(f.modality)) && (!f.status || statusOf(s) === f.status))
-      .sort((a, b) => { const x = get(a), y = get(b); return (typeof x === 'number' ? x - y : String(x).localeCompare(String(y))) * f.dir; });
+    return out.sort((a, b) => { const x = get(a), y = get(b); return ((typeof x === 'number' ? x - y : String(x).localeCompare(String(y))) || a.no - b.no) * f.dir; });
+  }
+
+  function toggle(key) {
+    if (expanded.has(key)) expanded.delete(key); else expanded.add(key);
+    setPref('wlOpen', [...expanded]);
+    fill();
+  }
+
+  function fill() {
+    const gs = groups();
+    rows = [];
+    for (const g of gs) {
+      rows.push({ g });
+      if (expanded.has(g.key)) g.studies.forEach((s, i) => rows.push({ g, s, i }));
+    }
     selected = Math.min(selected, Math.max(0, rows.length - 1));
-    tbody.replaceChildren(...rows.map((s, i) => {
-      const st = statusOf(s), nPrior = priorsOf(s).length;
-      return h(`tr${i === selected ? '.sel' : ''}`, { onclick: () => { selected = i; mark(); }, ondblclick: () => open(s) },
-        h('td.no', s.caseNo ?? '–'), h('td', h(`span.badge.${st}`, statusLabel[st])),
-        h('td', h('b', s.patient.name), nPrior ? h('span.chip', { title: T('Weitere Untersuchungen dieses Patienten', 'Other studies of this patient') }, s.date >= Math.max(...priorsOf(s).map((p) => p.date)) ? T('aktuell', 'current') : T('Voruntersuchung', 'prior')) : null),
-        h('td', h('span.mod', modalityText(s))), h('td', regionText(s)),
-        h('td', `${fmtDate(s.date)} ${fmtTime(s.time)}`), h('td', s.description || '–'),
-        h('td', `${s.patient.sex || ''} ${s.patient.age || ''}`),
-        h('td', `${s.series.length} / ${s.series.reduce((a, r) => a + r.instances.length, 0)}`), h('td.muted', s.patient.id),
-        h('td.muted', s.local ? T('lokal', 'local') : (s.collection || '')),
-        h('td.actions', h('button', { onclick: (e) => { e.stopPropagation(); open(s); } }, T('Öffnen', 'Open')),
+    tbody.replaceChildren(...rows.map((r, i) => {
+      const sel = i === selected ? '.sel' : '';
+      if (!r.s) {
+        const g = r.g, open = expanded.has(g.key);
+        return h(`tr.ptrow${open ? '.open' : ''}${sel}`, { onclick: () => { selected = i; toggle(g.key); }, title: T('Klicken, um die Untersuchungen ein- oder auszublenden', 'Click to show or hide the studies') },
+          h('td.no', g.no === 999 ? '–' : g.no),
+          h('td', h('span.twisty', open ? '▾' : '▸'), h('b', g.name), h('span.muted.pid', g.id)),
+          h('td', h('span.mod', g.modality)), h('td', g.region),
+          h('td', h('span.stack', { title: T('Anzahl Untersuchungen', 'Number of studies') }, g.studies.length), g.studies.length > 1 ? T(' Untersuchungen', ' studies') : T(' Untersuchung', ' study')),
+          h('td', fmtDate(g.studies[0].date)), h('td', g.sexAge || '–'),
+          h('td', g.unread ? h('span.badge.new', `${g.unread} ${T('offen', 'open')}`) : h('span.badge.final', T('alle freigegeben', 'all final'))),
+          h('td.actions', ''));
+      }
+      const s = r.s, st = statusOf(s);
+      const role = r.g.studies.length > 1 ? (r.i === 0 ? T('aktuell', 'current') : T('Voruntersuchung', 'prior')) : '';
+      return h(`tr.strow${sel}`, { onclick: () => { selected = i; mark(); }, ondblclick: () => open(s) },
+        h('td', ''),
+        h('td.sub', h('span.branch', r.i === r.g.studies.length - 1 ? '└' : '├'), `${fmtDate(s.date)} ${fmtTime(s.time)}`, role ? h('span.chip', role) : null),
+        h('td', h('span.mod.light', modalityText(s))), h('td', regionText(s)),
+        h('td', { colSpan: 2 }, s.description || '–'),
+        h('td.muted', `${s.series.length} ${T('Serien', 'series')} · ${images(s)} ${T('Bilder', 'images')}`),
+        h('td', h(`span.badge.${st}`, statusLabel[st])),
+        h('td.actions', h('button.primary', { onclick: (e) => { e.stopPropagation(); open(s); } }, T('Öffnen', 'Open')),
           s.local ? h('button.icon', { title: T('Lokale Untersuchung entfernen', 'Remove local study'), onclick: async (e) => { e.stopPropagation(); await removeLocalStudy(s.uid); fill(); } }, '✕') : null));
     }));
-    count.textContent = `${rows.length} ${T('Untersuchungen', 'studies')}`;
-    if (!rows.length) tbody.append(h('tr', h('td.muted', { colSpan: 11 }, T('Keine Untersuchungen gefunden.', 'No studies found.'))));
+    const nStudies = gs.reduce((a, g) => a + g.studies.length, 0);
+    count.textContent = `${gs.length} ${T('Patienten', 'patients')} · ${nStudies} ${T('Untersuchungen', 'studies')}`;
+    if (!rows.length) tbody.append(h('tr', h('td.muted', { colSpan: 9 }, T('Keine Untersuchungen gefunden.', 'No studies found.'))));
   }
   const mark = () => [...tbody.children].forEach((tr, i) => tr.classList.toggle('sel', i === selected));
   const open = (s) => { countUse('worklist.open'); nav(`#/viewer/${s.uid}`); };
 
-  const head = h('tr', cols.map(([id, label]) => h('th', { onclick: () => { if (f.sort === id) f.dir = -f.dir; else { f.sort = id; f.dir = 1; } setPref('wlSort2', f.sort); setPref('wlDir2', f.dir); renderHead(); fill(); } }, label, h('span.sort', ''))), h('th', ''));
-  function renderHead() { [...head.children].forEach((th, i) => { const s = th.querySelector('.sort'); if (s) s.textContent = cols[i]?.[0] === f.sort ? (f.dir > 0 ? ' ▲' : ' ▼') : ''; }); }
+  const head = h('tr', cols.map(([id, label]) => h('th', { onclick: () => { if (f.sort === id) f.dir = -f.dir; else { f.sort = id; f.dir = 1; } setPref('wlSort3', f.sort); setPref('wlDir3', f.dir); renderHead(); fill(); } }, label, h('span.sort', ''))), h('th', ''));
+  function renderHead() { [...head.children].forEach((th, i) => { const x = th.querySelector('.sort'); if (x) x.textContent = cols[i]?.[0] === f.sort ? (f.dir > 0 ? ' ▲' : ' ▼') : ''; }); }
 
   const modalities = [...new Set(allStudies().flatMap((s) => s.modalities))].sort();
   const fileInput = h('input', { type: 'file', multiple: true, hidden: true, onchange: (e) => doImport(e.target.files) });
@@ -76,7 +122,9 @@ export function worklistScreen(root, nav, rerender) {
     if (e.target.matches('input, textarea, select') || document.querySelector('.modal-back')) return;
     if (e.key === 'ArrowDown') { selected = Math.min(rows.length - 1, selected + 1); mark(); e.preventDefault(); }
     else if (e.key === 'ArrowUp') { selected = Math.max(0, selected - 1); mark(); e.preventDefault(); }
-    else if (e.key === 'Enter' && rows[selected]) open(rows[selected]);
+    else if (e.key === 'Enter' && rows[selected]) { if (rows[selected].s) open(rows[selected].s); else toggle(rows[selected].g.key); }
+    else if (e.key === 'ArrowRight' && rows[selected] && !rows[selected].s && !expanded.has(rows[selected].g.key)) toggle(rows[selected].g.key);
+    else if (e.key === 'ArrowLeft' && rows[selected] && expanded.has(rows[selected].g.key)) { const k = rows[selected].g.key; selected = rows.findIndex((r) => r.g.key === k && !r.s); toggle(k); }
     else if (e.key === '/') { search.focus(); e.preventDefault(); }
   }
   document.addEventListener('keydown', onKey);
@@ -116,7 +164,7 @@ export function worklistScreen(root, nav, rerender) {
       h('button', { onclick: () => fileInput.click(), title: T('DICOM-Dateien in diesen Browser laden (bleiben lokal)', 'Load DICOM files into this browser (they stay local)') }, T('DICOM-Dateien importieren', 'Import DICOM files')),
       h('button', { onclick: () => dirInput.click() }, T('Ordner importieren', 'Import folder'))),
     h('div.table-scroll', h('table.wl', h('thead', head), tbody)),
-    h('footer.muted.small', T('Doppelklick oder Enter öffnet die Untersuchung. Bilddaten: NCI Imaging Data Commons (CC BY) – Details unter „Info“.', 'Double-click or Enter opens the study. Image data: NCI Imaging Data Commons (CC BY) – see "About".'))));
+    h('footer.muted.small', T('Patient anklicken, um die Untersuchungen zu sehen; „Öffnen“ oder Doppelklick startet den Viewer. Bilddaten: NCI Imaging Data Commons (CC BY) – Details unter „Info“.', 'Click a patient to see the studies; "Open" or double-click starts the viewer. Image data: NCI Imaging Data Commons (CC BY) – see "About".'))));
   renderHead(); fill();
   const drop = (e) => { e.preventDefault(); doImport(e.dataTransfer.files); };
   const over = (e) => e.preventDefault();

@@ -155,3 +155,8 @@ body > .toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(
 .demo-btn { background: transparent; border-color: var(--accent); color: var(--text); font-weight: 600; }
 .login-label { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
 .reg { font: 11px ui-monospace, monospace; color: var(--accent-text); border: 1px solid var(--line); border-radius: 4px; padding: 2px 5px; }
+tr.ptrow { cursor: pointer; } tr.ptrow td { background: var(--panel); border-top: 2px solid var(--bg); } tr.ptrow.open td { background: color-mix(in srgb, var(--accent) 16%, var(--panel)); }
+tr.strow td { background: transparent; font-size: 13px; } td.sub { padding-left: 26px !important; }
+.twisty { display: inline-block; width: 18px; color: var(--accent-text); } .branch { display: inline-block; width: 20px; color: var(--muted); }
+.pid { margin-left: 10px; font-size: 11px; } .stack { display: inline-grid; place-items: center; min-width: 22px; height: 22px; border-radius: 11px; background: var(--panel2); border: 1px solid var(--line); font-weight: 700; font-size: 12px; }
+.mod.light { background: var(--panel2); font-weight: 500; }
