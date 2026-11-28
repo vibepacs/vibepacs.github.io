@@ -1,5 +1,6 @@
 import { T, h, getLang, setLang } from '../util.js';
-import { login, loadConfig } from '../auth.js';
+import { login, loadConfig, lockedSeconds } from '../auth.js';
+import { audit } from '../store.js';
 import { getSite, loc } from '../site.js';
 
 export function loginScreen(root, nav, rerender) {
@@ -12,7 +13,8 @@ export function loginScreen(root, nav, rerender) {
     submit.disabled = true; err.textContent = '';
     const s = await login(user.value, pass.value);
     submit.disabled = false;
-    if (!s) { err.textContent = T('Kennung oder Passwort falsch.', 'Wrong user ID or password.'); pass.value = ''; pass.focus(); return; }
+    if (!s) { const w = lockedSeconds(); err.textContent = w ? T(`Zu viele Fehlversuche. Bitte ${w} s warten.`, `Too many failed attempts. Please wait ${w} s.`) : T('Kennung oder Passwort falsch.', 'Wrong user ID or password.'); pass.value = ''; pass.focus(); return; }
+    audit('login');
     nav('#/worklist');
   } },
     h('div.logo', h('span.logo-mark', '◧'), h('div', h('h1', getSite().product), getSite().institution ? h('p.inst', getSite().institution, loc(getSite().department) ? [h('br'), loc(getSite().department)] : null) : null, h('p', T('Vollständig KI-generiertes, browserbasiertes PACS – Machbarkeitsstudie', 'Entirely AI-generated, browser-based PACS – feasibility study')))),
@@ -25,6 +27,7 @@ export function loginScreen(root, nav, rerender) {
         const s = await login(getSite().demoLogin.user, getSite().demoLogin.password);
         e.target.disabled = false;
         if (!s) { err.textContent = T('Testzugang nicht verfügbar.', 'Test account not available.'); return; }
+        audit('login');
         nav('#/worklist');
       } }, T('Als Testnutzer starten', 'Start as test user')),
       h('p.muted.small', T('Ohne Anmeldung ausprobieren. Bewertungen des Testnutzers werden nicht zentral gespeichert.', 'Try it without signing in. Ratings by the test user are not stored centrally.'))) : null,

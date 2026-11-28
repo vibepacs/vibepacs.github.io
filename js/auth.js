@@ -53,13 +53,26 @@ export function currentUser() {
   return session;
 }
 
+// Failed sign-ins are counted in this browser; after 5 failures further attempts are delayed
+// (30 s, doubling up to 15 min). The real protection against guessing is the key derivation.
+const lockKey = 'vp.lock';
+function lockState() { try { return JSON.parse(localStorage.getItem(lockKey) || '{}'); } catch { return {}; } }
+export function lockedSeconds() { const l = lockState(); return Math.max(0, Math.ceil(((l.until || 0) - Date.now()) / 1000)); }
+function noteFailure() {
+  const l = lockState(); l.fails = (l.fails || 0) + 1;
+  if (l.fails >= 5) l.until = Date.now() + Math.min(900, 30 * 2 ** (l.fails - 5)) * 1000;
+  try { localStorage.setItem(lockKey, JSON.stringify(l)); } catch { /* ignore */ }
+}
+
 export async function login(userId, password) {
+  if (lockedSeconds() > 0) return null;
   const cfg = await loadConfig();
   const account = cfg.users.find((u) => u.id.toLowerCase() === userId.trim().toLowerCase());
   // Always run the key derivation so that unknown user names are not distinguishable by timing.
   const dummy = { id: 'x', salt: 'AAAAAAAAAAAAAAAAAAAAAA==', iv: 'AAAAAAAAAAAAAAAA', ct: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' };
   const payload = await openAccount(account || dummy, password, cfg.iterations || KDF_ITERATIONS);
-  if (!account || !payload) return null;
+  if (!account || !payload) { noteFailure(); return null; }
+  try { localStorage.removeItem(lockKey); } catch { /* ignore */ }
   session = { id: account.id, name: account.name, role: account.role, token: payload.token || null,
     endpoint: cfg.endpoint || null, loginAt: new Date().toISOString() };
   try { sessionStorage.setItem('vp.session', JSON.stringify(session)); } catch { /* ignore */ }

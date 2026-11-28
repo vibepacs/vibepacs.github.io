@@ -3,7 +3,7 @@
 import { parseDicomAsync, gunzip } from './dicom/parser.js';
 import { decodeFrame, imageInfo } from './dicom/pixel.js';
 import { cross, dot } from './util.js';
-import { recordTiming } from './store.js';
+import { recordTiming, audit } from './store.js';
 
 let index = null;
 const localStudies = new Map();          // studies imported from disk in this browser
@@ -27,6 +27,8 @@ export function priorsOf(study) {
   return allStudies().filter((s) => s.patient.id === study.patient.id && s.uid !== study.uid)
     .sort((a, b) => b.date.localeCompare(a.date));
 }
+
+class IntegrityError extends Error { constructor() { super('Integrity check failed: the image object differs from the archived original'); } }
 
 // --- object retrieval ------------------------------------------------------------
 const dsCache = new Map();               // sop -> Promise<DataSet>
@@ -60,9 +62,17 @@ async function fetchObject(study, series, inst) {
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       const buf = new Uint8Array(await r.arrayBuffer());
       // Some hosts transparently decode gzip; detect by magic number.
-      return buf[0] === 0x1f && buf[1] === 0x8b ? gunzip(buf) : buf;
+      const bytes = buf[0] === 0x1f && buf[1] === 0x8b ? await gunzip(buf) : buf;
+      if (inst.h && crypto.subtle) {
+        // Integrity: the object must match the SHA-256 recorded when it was archived.
+        const d = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+        let hex = '';
+        for (const b of d) hex += b.toString(16).padStart(2, '0');
+        if (hex !== inst.h) { audit('integrity.fail', { sop: inst.sop }); throw new IntegrityError(); }
+      }
+      return bytes;
     } catch (e) {
-      if (attempt >= 2) throw e;
+      if (attempt >= 2 || e instanceof IntegrityError) throw e;
       await new Promise((res) => setTimeout(res, 400 * (attempt + 1)));
     }
   }

@@ -125,7 +125,7 @@ export const saveEvaluation = (e) => write(ns('evaluation'), e);
 function evaluationRecord(e, partial) {
   const u = currentUser();
   return { ...e, schema: 'vibepacs-evaluation/2', reader: u.id, partial, saved: new Date().toISOString(),
-    usage: getUsage(), timings: getTimings(), autoRegistration: getRegistrations(),
+    usage: getUsage(), timings: getTimings(), autoRegistration: getRegistrations(), audit: getAudit().slice(-400),
     client: { ua: navigator.userAgent, screen: `${screen.width}x${screen.height}`, dpr: devicePixelRatio, lang: navigator.language } };
 }
 

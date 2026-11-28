@@ -6,6 +6,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import zlib from 'node:zlib';
+import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { parseDicomAsync } from '../js/dicom/parser.js';
 import { imageInfo } from '../js/dicom/pixel.js';
@@ -95,7 +96,8 @@ for (const [si, study] of list.entries()) {
       const name = String(ii + 1).padStart(4, '0') + '.dcm.gz';
       await fs.writeFile(path.join(dir, name), gz);
       bytesIn += raw.length; bytesOut += gz.length;
-      instances.push({ f: name, sop: inst.sop, n: inst.n, ...(inst.frames > 1 ? { frames: inst.frames } : {}) });
+      // SHA-256 of the original object: the viewer refuses objects that do not match.
+      instances.push({ f: name, sop: inst.sop, n: inst.n, h: crypto.createHash('sha256').update(raw).digest('hex'), ...(inst.frames > 1 ? { frames: inst.frames } : {}) });
     }
     outStudy.series.push({ ...series, key: rKey, instances });
   }

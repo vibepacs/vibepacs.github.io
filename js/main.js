@@ -1,8 +1,8 @@
 // Application shell: routing, session guard, error reporting.
 import { T, h, toast } from './util.js';
-import { currentUser, loadConfig } from './auth.js';
+import { currentUser, loadConfig, logout } from './auth.js';
+import { getSite, loadSite } from './site.js';
 import { loadIndex } from './archive.js';
-import { loadSite } from './site.js';
 import { audit, flushOutbox } from './store.js';
 import { loginScreen } from './ui/login.js';
 import { worklistScreen } from './ui/worklist.js';
@@ -29,6 +29,17 @@ async function route() {
   else if (screen === 'admin') cleanup = adminScreen(root, nav);
   else cleanup = worklistScreen(root, nav, route);
 }
+
+// Automatic sign-out after a period without input (default 20 minutes, see config/site.json).
+let lastInput = Date.now();
+for (const ev of ['pointerdown', 'keydown', 'wheel', 'pointermove']) window.addEventListener(ev, () => { lastInput = Date.now(); }, { passive: true, capture: true });
+setInterval(() => {
+  const limit = (Number(getSite().sessionTimeoutMinutes) || 20) * 60000;
+  if (currentUser() && Date.now() - lastInput > limit) {
+    audit('session.timeout'); logout(); nav('#/login');
+    toast(T('Wegen Inaktivität automatisch abgemeldet.', 'Signed out automatically after inactivity.'), 'warn', 10000);
+  }
+}, 15000);
 
 window.addEventListener('hashchange', route);
 window.addEventListener('error', (e) => { if (e.message) toast(T('Fehler: ', 'Error: ') + e.message, 'error', 6000); });

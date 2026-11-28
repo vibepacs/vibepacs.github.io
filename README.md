@@ -91,6 +91,12 @@ odd-sized big-endian RGB object.
 `tests/register.test.mjs` runs the prior-study registration on the four demo pairs;
 `tests/worker.test.mjs` exercises the result server.
 
+## Security
+
+See `SECURITY.md` for the implemented controls (encrypted accounts, content security policy,
+inactivity sign-out, sign-in lock, per-object integrity hashes, audit trail, result-server
+credentials) and for what is deliberately not claimed.
+
 ## Known limitations
 
 No DICOM network services (C-STORE, DICOMweb), no server-side storage or user management,

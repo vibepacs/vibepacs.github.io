@@ -50,5 +50,6 @@
   "demoLogin": {
     "user": "demo",
     "password": "vibepacs-demo"
-  }
+  },
+  "sessionTimeoutMinutes": 20
 }
