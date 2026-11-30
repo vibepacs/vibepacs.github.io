@@ -1,5 +1,5 @@
 // Short illustrated introduction shown at the first sign-in and available from the worklist.
-import { T, h, modal } from '../util.js';
+import { T, h, modal, getLang, setLang } from '../util.js';
 import { icon } from '../icons.js';
 import { getPrefs, setPref } from '../store.js';
 import { isDemoUser, currentUser } from '../auth.js';
@@ -74,15 +74,37 @@ export function showGuide() {
   close = modal(T('Kurzanleitung', 'Quick guide'), body, { wide: true, onClose: () => setPref('guideSeen', true) });
 }
 
+let guideAfterRerender = false;
+
+/** Language choice shown before the guide; `rerender` redraws the screen in the chosen language. */
+function chooseLanguage(rerender) {
+  let done = false;
+  const proceed = (l) => {
+    if (done) return;
+    done = true;
+    close();
+    if (l && l !== getLang()) { setLang(l); guideAfterRerender = true; rerender(); } else showGuide();
+  };
+  const btn = (l, label, sub) => h(`button.lang-pick${getLang() === l ? '.primary' : ''}`, { onclick: () => proceed(l) }, h('b', label), h('small', sub));
+  const close = modal('Language · Sprache', [
+    h('p.muted', 'Please choose the language of the interface. · Bitte wählen Sie die Sprache der Oberfläche.'),
+    h('div.lang-picks', btn('en', 'English', 'Interface in English'), btn('de', 'Deutsch', 'Oberfläche auf Deutsch')),
+    h('p.muted.small', 'You can change it at any time with the EN / DE button at the top right. · Jederzeit änderbar über den Knopf EN / DE oben rechts.')],
+  { onClose: () => proceed(null) });
+}
+
 /**
- * Opens the guide automatically: once for a rater, at every sign-in for the public test user
- * (where it can be dismissed with "Skip", Esc or a click outside).
+ * Opens language choice and guide automatically: once for a rater, at every sign-in for the
+ * public test user (where both can be dismissed with one click, Esc or a click outside).
  */
-export function showGuideOnce() {
+export function showGuideOnce(rerender) {
+  if (guideAfterRerender) { guideAfterRerender = false; showGuide(); return; }
+  let due;
   if (isDemoUser()) {
     const stamp = currentUser()?.loginAt || '';
     let seen = null;
     try { seen = sessionStorage.getItem('vp.guide.shown'); sessionStorage.setItem('vp.guide.shown', stamp); } catch { /* ignore */ }
-    if (seen !== stamp) showGuide();
-  } else if (!getPrefs().guideSeen) showGuide();
+    due = seen !== stamp;
+  } else due = !getPrefs().guideSeen;
+  if (due) chooseLanguage(rerender);
 }

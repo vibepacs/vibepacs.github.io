@@ -184,7 +184,7 @@ export function worklistScreen(root, nav, rerender) {
     h('div.table-scroll', h('table.wl', h('thead', head), tbody)),
     h('footer.muted.small', T('Patient anklicken, um die Untersuchungen zu sehen; „Öffnen“ oder Doppelklick startet den Viewer. Bilddaten: NCI Imaging Data Commons (CC BY) – Details unter „Info“.', 'Click a patient to see the studies; "Open" or double-click starts the viewer. Image data: NCI Imaging Data Commons (CC BY) – see "About".'))));
   renderHead(); fill();
-  showGuideOnce();
+  showGuideOnce(rerender);
   const drop = (e) => { e.preventDefault(); doImport(e.dataTransfer.files); };
   const over = (e) => e.preventDefault();
   root.addEventListener('dragover', over); root.addEventListener('drop', drop);

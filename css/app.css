@@ -207,3 +207,4 @@ td.actions { white-space: nowrap; } td.actions button + button { margin-left: 6p
 
 .list-picks { display: flex; flex-direction: column; gap: 6px; } .list-pick { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 9px 12px; text-align: left; white-space: normal; } .list-pick small { font-weight: 400; opacity: .85; }
 .guide-steps { align-items: center; } .guide-skip { background: transparent; }
+.lang-picks { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .lang-pick { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 18px 12px; font-size: 18px; } .lang-pick small { font-size: 12px; font-weight: 400; opacity: .85; }
