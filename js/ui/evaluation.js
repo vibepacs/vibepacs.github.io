@@ -3,7 +3,7 @@
 // uploaded to the results repository if configured, and can be exported as a file.
 import { T, h, toast, download, modal } from '../util.js';
 import { getEvaluation, saveEvaluation, submitEvaluation, remoteConfigured, pushProgress, getRegistrations } from '../store.js';
-import { currentUser } from '../auth.js';
+import { currentUser, isDemoUser } from '../auth.js';
 import { TASKS, COMPLETION, COMPARISON_SCALE, SUS, AGREE_SCALE, OVERALL, PROFILE, susScore, REGISTRATION_CASES, REGISTRATION_SCALE } from '../protocol.js';
 
 function scale(name, labels, value, onChange) {
@@ -42,6 +42,7 @@ const taskDone = (ev, t) => !!(ev.tasks[t.id]?.done && (ev.tasks[t.id]?.rating |
  * patients with a prior study, the registration rating. Calls `done` afterwards.
  */
 export function caseDebrief(study, hasPrior, done) {
+  if (isDemoUser()) { done(); return; }
   const ev = getEvaluation();
   const pid = study.patient.id;
   const tasks = TASKS().filter((t) => t.cases?.includes(pid) && !taskDone(ev, t));
@@ -61,6 +62,17 @@ export function caseDebrief(study, hasPrior, done) {
     h('p.muted', T('Bitte bewerten Sie kurz, was Sie in diesem Fall bearbeitet haben. Nicht Bearbeitetes können Sie offen lassen; es wird beim nächsten Schließen erneut angeboten.', 'Please rate what you worked on in this case. Leave untouched tasks open; they are offered again the next time you close the case.')),
     ...reg.map((c) => registrationCard(c, ev, 'd')), ...tasks.map((t) => taskCard(t, ev, true)),
     h('div.row', h('button.primary', { onclick: finish }, T('Speichern und weiter', 'Save and continue')))], { wide: true, onClose: finish, cls: 'eval' });
+}
+
+/** Asks for the rating of specific tasks (used when a demonstration session ends). */
+export function taskDebrief(ids, title, done) {
+  if (isDemoUser()) { done(); return; }
+  const ev = getEvaluation();
+  const tasks = TASKS().filter((t) => ids.includes(t.id) && !taskDone(ev, t));
+  if (!tasks.length) { done(); return; }
+  let finished = false;
+  const finish = () => { if (finished) return; finished = true; close(); pushProgress().catch(() => {}); done(); };
+  const close = modal(title, [...tasks.map((t) => taskCard(t, ev, true)), h('div.row', h('button.primary', { onclick: finish }, T('Speichern und weiter', 'Save and continue')))], { wide: true, onClose: finish, cls: 'eval' });
 }
 
 /** Compact checklist for the viewer side panel. */

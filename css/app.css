@@ -180,3 +180,9 @@ tr.strow td { background: transparent; font-size: 13px; } td.sub { padding-left:
 .eval .badge, .eval .report-head .muted { color: var(--ev-ink); }
 .eval input:focus, .eval textarea:focus, .eval select:focus, .eval button:focus-visible, .eval .scale input:focus-visible + span { outline-color: #ffffff; }
 .side-tabs button.eval-tab { background: var(--accent); color: #ffffff; } .side-tabs button.eval-tab.on { border-bottom-color: #ffffff; }
+
+.session-bar { display: flex; align-items: center; gap: 12px; padding: 6px 10px; background: color-mix(in srgb, var(--accent) 30%, var(--panel)); border-bottom: 1px solid var(--line); }
+.session-bar .count { font-variant-numeric: tabular-nums; padding: 1px 8px; border-radius: 10px; background: var(--panel2); } .session-bar .note { color: var(--text); font-style: italic; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.demo-items { display: flex; flex-direction: column; gap: 6px; } .demo-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel2); }
+.demo-item .no { font-weight: 700; width: 22px; text-align: center; } .demo-item .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; } .demo-item small { color: var(--muted); } .demo-item input { width: 100%; font-size: 13px; }
+td.actions { white-space: nowrap; } td.actions button + button { margin-left: 6px; }

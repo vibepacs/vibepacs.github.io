@@ -1,9 +1,9 @@
 // Reading workstation: series browser, viewport grid, toolbar, MPR, comparison,
 // synchronisation, report and evaluation side panel.
-import { T, h, toast, modal, download, fmtDate, fmtNum, dot, clamp } from '../util.js';
+import { T, h, toast, modal, download, fmtDate, fmtNum, dot, clamp, cross } from '../util.js';
 import { findStudy, priorsOf, stackOf, planeOf, pinSeries } from '../archive.js';
 import { Viewport, allAnnotations, measure, worldToImage } from '../viewer/viewport.js';
-import { buildVolume, mprSet } from '../viewer/volume.js';
+import { buildVolume, mprSet, obliqueSet, standardViews, rotateAbout } from '../viewer/volume.js';
 import { registerStacks } from '../viewer/register.js';
 import { thumbnail } from '../viewer/render.js';
 import { DICT, TRANSFER_SYNTAX } from '../dicom/dict.js';
@@ -12,6 +12,8 @@ import { icon } from '../icons.js';
 import { getSite, loc } from '../site.js';
 import { reportPanel } from './report.js';
 import { taskPanel, caseDebrief } from './evaluation.js';
+import { isDemoUser } from '../auth.js';
+import { addToActiveList, sessionBar } from './demolist.js';
 
 const CT_PRESETS = () => (getSite().ctPresets?.length ? getSite().ctPresets.slice(0, 9).map((p) => [loc(p), Number(p.center), Number(p.width)]) : [
   [T('Weichteil', 'Soft tissue'), 40, 400], [T('Lunge', 'Lung'), -600, 1500], [T('Knochen', 'Bone'), 500, 2000],
@@ -50,6 +52,13 @@ export function viewerScreen(root, studyUid, params, nav) {
     onActivate: (vp) => setActive(viewports.indexOf(vp)),
     onScroll: (vp) => { if (vp === viewports[state.active]) onActiveScroll(vp); },
     onCursor3d: (P) => setCursor(P),
+    onTilt: (vp, angle) => tilt(vp, angle),
+    crossLines: (vp) => {
+      const m = state.mpr, k = viewports.indexOf(vp);
+      if (!m?.views || k < 0 || k > 2) return null;
+      const nk = cross(m.views[k].u, m.views[k].v), colors = ['rgba(90,220,255,.85)', 'rgba(255,170,60,.85)', 'rgba(170,255,120,.85)'];
+      return [0, 1, 2].filter((j) => j !== k).map((j) => ({ dir: cross(nk, cross(m.views[j].u, m.views[j].v)), color: colors[j] }));
+    },
     onMaximize: (vp) => toggleMaximize(vp),
     onDrop: (vp, data) => { const [su, ru] = data.split('|'); const st = findStudy(su), se = st?.series.find((x) => x.uid === ru); if (se) loadSeries(viewports.indexOf(vp), st, se); },
     onAnnotations: () => sidePanels.refresh?.(),
@@ -227,6 +236,37 @@ export function viewerScreen(root, studyUid, params, nav) {
     state.tool = 'crosshair';
     renderToolbar();
   }
+  /** Tilts the two other planes about the normal of the viewport the reader drags in. */
+  function tilt(vp, angle) {
+    const m = state.mpr, k = viewports.indexOf(vp);
+    if (!m || k < 0 || k > 2 || !angle) return;
+    if (!m.views) {
+      // First tilt: switch from the exact orthogonal planes to interpolated oblique planes.
+      m.views = standardViews(m.vol);
+      const names = [T('Ebene 1', 'plane 1'), T('Ebene 2', 'plane 2'), T('Ebene 3', 'plane 3')];
+      m.oblique = m.views.map((view, i) => obliqueSet(m.vol, view, names[i]));
+      m.oblique.forEach((s, i) => {
+        s.slab = Math.max(1, Math.round((m.slab || 0) / s.step) | 1); s.slabMode = m.mode || 'mip';
+        const x = viewports[i], scaleBefore = x.frame ? x.fitScale() * x.view.zoom : null;
+        x.set = s;
+        // Keep the magnification: the oblique image covers a larger field of view.
+        x.show(s.indexOfWorld(state.cursor), true).then(() => { if (scaleBefore && x.frame) { x.view.zoom = scaleBefore / x.fitScale(); x.view.panX = 0; x.view.panY = 0; x.draw(); } });
+      });
+      countUse('mpr.tilt'); renderToolbar();
+    }
+    const axis = cross(m.views[k].u, m.views[k].v);
+    [0, 1, 2].filter((j) => j !== k).forEach((j) => { m.views[j].u = rotateAbout(m.views[j].u, axis, angle); m.views[j].v = rotateAbout(m.views[j].v, axis, angle); });
+    viewports.slice(0, 3).forEach((x, j) => { if (j === k) x.index = x.set.indexOfWorld(state.cursor); });
+    viewports.slice(0, 3).forEach((x) => x.show(x.set.indexOfWorld(state.cursor), true));
+  }
+  function resetTilt() {
+    const m = state.mpr;
+    if (!m?.views) return;
+    m.views = null; m.oblique = null;
+    m.sets.forEach((s, i) => { viewports[i].set = s; viewports[i].show(s.indexOfWorld(state.cursor), true); });
+    renderToolbar();
+  }
+
   function exitMpr(restore = true) {
     const m = state.mpr;
     if (!m) return;
@@ -346,11 +386,17 @@ export function viewerScreen(root, studyUid, params, nav) {
       ['↑ ↓ / Bild↑ Bild↓ / Pos1 Ende', T('Blättern (1 / 10 / Anfang, Ende)', 'Scroll (1 / 10 / first, last)')],
       ['S W P Z', T('Blättern, Fenstern, Verschieben, Zoom', 'Scroll, window, pan, zoom')],
       ['L A E R H T', T('Länge, Winkel, Ellipse, Rechteck, Punktwert, Pfeil', 'Length, angle, ellipse, rectangle, point value, arrow')],
-      ['C / M', T('3D-Fadenkreuz / MPR', '3D crosshair / MPR')], ['1 – 6', T('CT-Fenster-Voreinstellungen', 'CT window presets')],
+      ['C / M / G', T('3D-Fadenkreuz / MPR / Ebenen kippen', '3D crosshair / MPR / tilt planes')], ['D', T('Ansicht in die Demonstrationsliste', 'Add view to the demonstration list')], ['N / B', T('Demonstration: nächster / vorheriger Fall', 'Demonstration: next / previous case')], ['1 – 6', T('CT-Fenster-Voreinstellungen', 'CT window presets')],
       ['I / 0', T('Invertieren / Ansicht zurücksetzen', 'Invert / reset view')], ['K', T('Schlüsselbild', 'Key image')],
       [T('Leertaste', 'Space'), 'Cine'], [T('Entf', 'Del'), T('Markierte Messung löschen', 'Delete selected measurement')],
     ];
     modal(T('Bedienung', 'Controls'), h('table.help', rows.map((r) => h('tr', h('td', h('kbd', r[0])), h('td', r[1])))));
+  }
+
+  function bookmark() {
+    const vp = viewports[state.active];
+    if (!vp?.frame || vp.set.kind !== 'stack') return;
+    addToActiveList({ studyUid: vp.set.study.uid, seriesUid: vp.set.series.uid, index: vp.index, wc: vp.view.wc, ww: vp.view.ww });
   }
 
   async function exportImage() {
@@ -400,6 +446,8 @@ export function viewerScreen(root, studyUid, params, nav) {
         btn(icon('reset'), T('Ansicht zurücksetzen (0)', 'Reset view (0)'), () => { vp.reset(); renderToolbar(); }, false, !f)),
       h('div.tb-group', layout,
         btn('MPR', T('Multiplanare Rekonstruktion (M)', 'Multiplanar reformation (M)'), () => (state.mpr ? exitMpr() : enterMpr()), !!state.mpr, !f || (!state.mpr && vp.set.length < 5)), slab,
+        state.mpr ? btn(icon('tilt'), T('Ebenen kippen (G): im Bild um das Fadenkreuz ziehen', 'Tilt planes (G): drag around the crosshair'), () => { state.tool = 'tilt'; renderToolbar(); }, state.tool === 'tilt') : null,
+        state.mpr?.views ? btn(T('Gerade', 'Straighten'), T('Kippung zurücksetzen', 'Reset tilt'), resetTilt) : null,
         btn(T('Vergleich', 'Compare'), T('Mit Voruntersuchung vergleichen', 'Compare with prior study'), compare, false, !priors.length),
         btn(icon('sync'), state.registration ? T('Synchron blättern (automatisch registriert)', 'Synchronised scrolling (registered automatically)') : T('Synchron blättern', 'Synchronised scrolling'), () => setSync(!state.sync), state.sync, viewports.length < 2 || !!state.mpr),
         state.registration ? h('span.reg', { title: T('Automatische Registrierung der Voruntersuchung', 'Automatic registration of the prior study') }, `REG ${state.registration.score.toFixed(2)}`) : null,
@@ -408,6 +456,7 @@ export function viewerScreen(root, studyUid, params, nav) {
       h('div.tb-group', btn(icon('star', isKey), T('Schlüsselbild (K)', 'Key image (K)'), keyImage, isKey, !f || vp.set.kind !== 'stack'),
         btn(icon('tags'), T('DICOM-Attribute', 'DICOM attributes'), showTags, false, !f),
         btn(icon('export'), T('Bild exportieren (PNG)', 'Export image (PNG)'), exportImage, false, !f),
+        btn(icon('bookmark'), T('Ansicht in die Demonstrationsliste übernehmen (D)', 'Add this view to the demonstration list (D)'), bookmark, false, !f || vp.set.kind !== 'stack'),
         btn(icon('smooth'), T('Bildglättung (Interpolation)', 'Image smoothing (interpolation)'), () => { state.smoothing = !state.smoothing; setPref('smoothing', state.smoothing); viewports.forEach((x) => x.draw()); renderToolbar(); }, state.smoothing),
         btn(icon('help'), T('Bedienung / Tastenkürzel', 'Controls / shortcuts'), showHelp)),
       status);
@@ -430,7 +479,9 @@ export function viewerScreen(root, studyUid, params, nav) {
     else if (k === 'i' && vp?.frame) { vp.view.invert = !vp.view.invert; vp.draw(); renderToolbar(); }
     else if (k === '0' && vp?.frame) { vp.reset(); renderToolbar(); }
     else if (k === 'm') (state.mpr ? exitMpr() : enterMpr());
+    else if (k === 'g' && state.mpr) { state.tool = 'tilt'; renderToolbar(); }
     else if (k === 'k') keyImage();
+    else if (k === 'd') bookmark();
     else if ((k === 'delete' || k === 'backspace') && vp) vp.deleteSelected();
     else if (k === 'escape' && vp) { vp.pending = null; vp.selected = null; vp.draw(); }
     else if (/^[1-9]$/.test(k) && vp?.frame?.modality === 'CT' && CT_PRESETS()[Number(k) - 1]) { const [, c, w] = CT_PRESETS()[Number(k) - 1]; vp.setWindow(c, w); countUse('preset'); }
@@ -470,8 +521,9 @@ export function viewerScreen(root, studyUid, params, nav) {
   }
 
   function renderSide() {
-    const tabs = [['report', T('Befund', 'Report')], ['meas', T('Messungen', 'Measurements')], ['tasks', T('Testaufgaben', 'Test tasks')]];
+    const tabs = [['report', T('Befund', 'Report')], ['meas', T('Messungen', 'Measurements')], ...(isDemoUser() ? [] : [['tasks', T('Testaufgaben', 'Test tasks')]])];
     let current = getPrefs().sideTab || 'report';
+    if (!tabs.some(([id]) => id === current)) current = 'report';
     const body = h('div.side-body');
     const head = h('div.side-tabs');
     const draw = () => {
@@ -504,13 +556,15 @@ export function viewerScreen(root, studyUid, params, nav) {
 
   // ----- assemble --------------------------------------------------------------------
   const p = study.patient;
+  const session = params.get('demo') ? sessionBar(params, nav) : null;
+  const leave = () => (session ? session.end() : caseDebrief(study, priors.some((x) => x.date <= study.date), () => nav('#/worklist')));
   root.append(h('div.viewer',
     h('header.viewer-head',
-      h('button.back', { onclick: () => caseDebrief(study, priors.some((p) => p.date <= study.date), () => nav('#/worklist')), title: T('Fall schließen und zur Arbeitsliste', 'Close case and return to worklist') }, '‹ ' + T('Arbeitsliste', 'Worklist')),
+      h('button.back', { onclick: leave, title: T('Fall schließen und zur Arbeitsliste', 'Close case and return to worklist') }, '‹ ' + T('Arbeitsliste', 'Worklist')),
       h('div.patient', h('b', p.name), h('span', `ID ${p.id}`), h('span', [p.sex, p.age].filter(Boolean).join(' · ')),
         h('span', `${fmtDate(study.date)} · ${study.modalities.join('/')} · ${loc(study.region) || study.description || ''}`), h('span.muted', `${T('Auftrag', 'Acc.')} ${study.accession || '–'}`)),
       h('span.warn-chip', T('Nicht für die klinische Diagnostik', 'Not for clinical use'))),
-    toolbar,
+    session?.el, toolbar,
     h('div.viewer-main', seriesPanel, grid, side)));
 
   // Hanging protocol: two series side by side when available, otherwise a single viewport.
@@ -523,11 +577,15 @@ export function viewerScreen(root, studyUid, params, nav) {
     for (let i = 0; i < viewports.length; i++) await loadSeries(i, study, initial[i]);
     setActive(0); markActive(); renderToolbar();
     if (params.get('compare')) compare();
+    // Demonstration session: show the bookmarked series, image and window.
+    const it = session?.item, se = it?.seriesUid ? study.series.find((x) => x.uid === it.seriesUid) : null;
+    if (se) { await loadSeries(0, study, se, it.index ?? null); if (it.wc !== null && it.wc !== undefined && viewports[0].frame && !viewports[0].frame.color) viewports[0].setWindow(it.wc, it.ww); renderToolbar(); }
   })();
   renderToolbar();
 
   return () => {
     document.removeEventListener('keydown', onKey);
+    session?.dispose();
     if (state.cine) clearInterval(state.cine);
     viewports.forEach((v) => v.destroy());
     audit('study.close', { studyUid });

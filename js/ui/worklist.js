@@ -2,7 +2,9 @@
 import { T, h, toast, modal, fmtDate, fmtTime, getLang, setLang } from '../util.js';
 import { allStudies, importFiles, removeLocalStudy } from '../archive.js';
 import { getReports, getEvaluation, audit, countUse, remoteConfigured, getPrefs, setPref } from '../store.js';
-import { currentUser, logout } from '../auth.js';
+import { currentUser, logout, isDemoUser } from '../auth.js';
+import { getActiveDemoList } from '../store.js';
+import { manageDialog, addToActiveList } from './demolist.js';
 import { TASKS } from '../protocol.js';
 import { getSite, loc } from '../site.js';
 
@@ -91,7 +93,8 @@ export function worklistScreen(root, nav, rerender) {
         h('td', { colSpan: 2 }, s.description || '–'),
         h('td.muted', `${s.series.length} ${T('Serien', 'series')} · ${images(s)} ${T('Bilder', 'images')}`),
         h('td', h(`span.badge.${st}`, statusLabel[st])),
-        h('td.actions', h('button.primary', { onclick: (e) => { e.stopPropagation(); open(s); } }, T('Öffnen', 'Open')),
+        h('td.actions', h('button', { title: T('Zur Demonstrationsliste hinzufügen', 'Add to the demonstration list'), onclick: (e) => { e.stopPropagation(); addToActiveList({ studyUid: s.uid }, updateDemoBtn); } }, '+ Demo'),
+          h('button.primary', { onclick: (e) => { e.stopPropagation(); open(s); } }, T('Öffnen', 'Open')),
           s.local ? h('button.icon', { title: T('Lokale Untersuchung entfernen', 'Remove local study'), onclick: async (e) => { e.stopPropagation(); await removeLocalStudy(s.uid); fill(); } }, '✕') : null));
     }));
     const nStudies = gs.reduce((a, g) => a + g.studies.length, 0);
@@ -103,6 +106,10 @@ export function worklistScreen(root, nav, rerender) {
 
   const head = h('tr', cols.map(([id, label]) => h('th', { onclick: () => { if (f.sort === id) f.dir = -f.dir; else { f.sort = id; f.dir = 1; } setPref('wlSort3', f.sort); setPref('wlDir3', f.dir); renderHead(); fill(); } }, label, h('span.sort', ''))), h('th', ''));
   function renderHead() { [...head.children].forEach((th, i) => { const x = th.querySelector('.sort'); if (x) x.textContent = cols[i]?.[0] === f.sort ? (f.dir > 0 ? ' ▲' : ' ▼') : ''; }); }
+
+  const demoBtn = h('button', { onclick: () => manageDialog(nav, updateDemoBtn) });
+  function updateDemoBtn() { const l = getActiveDemoList(); demoBtn.textContent = l ? `${T('Demo-Liste', 'Demo list')}: ${l.name} (${l.items.length})` : T('Demo-Listen', 'Demo lists'); }
+  updateDemoBtn();
 
   const modalities = [...new Set(allStudies().flatMap((s) => s.modalities))].sort();
   const fileInput = h('input', { type: 'file', multiple: true, hidden: true, onchange: (e) => doImport(e.target.files) });
@@ -160,16 +167,16 @@ export function worklistScreen(root, nav, rerender) {
       h('div.logo.small', h('span.logo-mark', '◧'), h('div', h('h1', getSite().product), getSite().institution ? h('small.inst', [getSite().institution, loc(getSite().department)].filter(Boolean).join(' · ')) : null)),
       h('span.warn-chip', T('Nicht für die klinische Diagnostik', 'Not for clinical use')),
       h('div.spacer'),
-      h('button.primary.eval-btn', { onclick: () => nav('#/evaluation') }, `${T('Bewertung', 'Evaluation')} (${nDone}/${TASKS().length})`),
+      isDemoUser() ? null : h('button.primary.eval-btn', { onclick: () => nav('#/evaluation') }, `${T('Bewertung', 'Evaluation')} (${nDone}/${TASKS().length})`),
       user.role === 'admin' ? h('button', { onclick: () => nav('#/admin') }, T('Verwaltung', 'Admin')) : null,
-      h('button', { onclick: about }, T('Info', 'About')),
+      isDemoUser() ? null : h('button', { onclick: about }, T('Info', 'About')),
       h('button', { onclick: () => { setLang(getLang() === 'de' ? 'en' : 'de'); rerender(); } }, getLang() === 'de' ? 'EN' : 'DE'),
       h('span.user', `${user.name}`, h('small', remoteConfigured() ? T('zentrale Ergebnisablage', 'central result store') : T('lokaler Modus', 'local mode'))),
       h('button', { onclick: () => { audit('logout'); logout(); nav('#/login'); } }, T('Abmelden', 'Sign out'))),
     h('div.filters', search,
       h('select', { onchange: (e) => { f.modality = e.target.value; fill(); } }, h('option', { value: '' }, T('Alle Modalitäten', 'All modalities')), modalities.map((m) => h('option', m))),
       h('select', { onchange: (e) => { f.status = e.target.value; fill(); } }, h('option', { value: '' }, T('Alle Status', 'All statuses')), Object.entries(statusLabel).map(([k, v]) => h('option', { value: k }, v))),
-      count, h('div.spacer'), fileInput, dirInput,
+      count, h('div.spacer'), demoBtn, fileInput, dirInput,
       h('button', { onclick: () => fileInput.click(), title: T('DICOM-Dateien in diesen Browser laden (bleiben lokal)', 'Load DICOM files into this browser (they stay local)') }, T('DICOM-Dateien importieren', 'Import DICOM files')),
       h('button', { onclick: () => dirInput.click() }, T('Ordner importieren', 'Import folder'))),
     h('div.table-scroll', h('table.wl', h('thead', head), tbody)),

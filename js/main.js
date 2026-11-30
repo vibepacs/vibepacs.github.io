@@ -1,6 +1,6 @@
 // Application shell: routing, session guard, error reporting.
 import { T, h, toast } from './util.js';
-import { currentUser, loadConfig, logout } from './auth.js';
+import { currentUser, loadConfig, logout, isDemoUser } from './auth.js';
 import { getSite, loadSite } from './site.js';
 import { loadIndex } from './archive.js';
 import { audit, flushOutbox } from './store.js';
@@ -25,7 +25,7 @@ async function route() {
   if (screen === 'login') { nav('#/worklist'); return; }
   try { await loadIndex(); } catch (e) { root.append(h('div.center', T('Studienindex konnte nicht geladen werden: ', 'Study index could not be loaded: ') + e.message)); return; }
   if (screen === 'viewer' && arg) cleanup = viewerScreen(root, decodeURIComponent(arg), params, nav);
-  else if (screen === 'evaluation') cleanup = evaluationScreen(root, nav);
+  else if (screen === 'evaluation' && !isDemoUser()) cleanup = evaluationScreen(root, nav);
   else if (screen === 'admin') cleanup = adminScreen(root, nav);
   else cleanup = worklistScreen(root, nav, route);
 }

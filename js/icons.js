@@ -27,6 +27,8 @@ const P = {
   help: 'M9 9a3 3 0 1 1 4.5 2.6c-.9.6-1.5 1.2-1.5 2.4M12 18v.5',
   print: 'M7 8V3h10v5M7 17H4v-7h16v7h-3M7 14h10v7H7z',
   layout: 'M3 4h18v16H3zM12 4v16M3 12h18',
+  bookmark: 'M6 3h12v18l-6-4-6 4z',
+  tilt: 'M3 17L21 7M12 3v18M17 5a9 9 0 0 1 2.5 4M7 19a9 9 0 0 1-2.5-4',
 };
 
 export function icon(name, filled = false) {

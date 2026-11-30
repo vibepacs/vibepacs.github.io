@@ -79,6 +79,9 @@ export async function login(userId, password) {
   return session;
 }
 
+/** The public test user sees the PACS itself, but neither the evaluation nor the project information. */
+export const isDemoUser = () => currentUser()?.id === 'demo';
+
 export function logout() {
   session = null;
   try { sessionStorage.removeItem('vp.session'); } catch { /* ignore */ }

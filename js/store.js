@@ -144,6 +144,21 @@ export async function submitEvaluation(e) {
   return { record, remote };
 }
 
+// --- demonstration lists (conference / tumour-board sessions) -----------------------------
+export const getDemoLists = () => read(ns('demolists'), []);
+export const saveDemoLists = (lists) => write(ns('demolists'), lists);
+export const getActiveDemoList = () => { const lists = getDemoLists(), id = getPrefs().demoList; return lists.find((l) => l.id === id) || lists[0] || null; };
+/** Adds a study (optionally with a bookmarked view) to a list; creates the first list if needed. */
+export function addToDemoList(listId, item) {
+  const lists = getDemoLists();
+  const list = lists.find((l) => l.id === listId);
+  if (!list) return null;
+  list.items.push({ id: String(Date.now()) + Math.random().toString(16).slice(2, 6), note: '', ...item });
+  saveDemoLists(lists);
+  audit('demolist.add', { list: list.name, studyUid: item.studyUid });
+  return list;
+}
+
 // --- user preferences ---------------------------------------------------------------
 export const getPrefs = () => read(ns('prefs'), {});
 export const setPref = (k, v) => write(ns('prefs'), { ...getPrefs(), [k]: v });

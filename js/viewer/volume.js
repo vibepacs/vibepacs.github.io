@@ -113,3 +113,88 @@ export function mprSet(vol, plane) {
   };
   return set;
 }
+
+// ----- oblique reformation ----------------------------------------------------------------
+const cross3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const norm3 = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+
+/** Rotates vector v about the unit axis k by angle t (Rodrigues). */
+export function rotateAbout(v, k, t) {
+  const c = Math.cos(t), s = Math.sin(t), d = dot(k, v), x = cross3(k, v);
+  return [v[0] * c + x[0] * s + k[0] * d * (1 - c), v[1] * c + x[1] * s + k[1] * d * (1 - c), v[2] * c + x[2] * s + k[2] * d * (1 - c)];
+}
+
+/** Image axes (u = to the right, v = down) of the three standard views of a volume. */
+export function standardViews(vol) {
+  const negN = scale(vol.normal, -1);
+  return [{ u: [...vol.row], v: [...vol.col] }, { u: [...vol.row], v: negN }, { u: [...vol.col], v: [...negN] }];
+}
+
+/**
+ * Display set for an arbitrarily oriented plane through the volume (tilted MPR).
+ * `view` = { u, v } unit vectors of the image axes in patient space; it may be changed at any
+ * time, the next frame request uses the new orientation. Sampling is trilinear.
+ */
+export function obliqueSet(vol, view, name) {
+  const { nx, ny, nz, dx, dy, dz, data } = vol;
+  const ext = [nx * dx, ny * dy, nz * dz], diag = Math.hypot(...ext);
+  const s = Math.max(Math.min(dx, dy), diag / 640);                 // pixel size (mm)
+  const W = Math.ceil(diag / s), H = W;
+  const step = Math.max(s, 1);
+  const N = Math.max(1, Math.ceil(diag / step));
+  const centre = add(vol.origin, add(scale(vol.row, ext[0] / 2 - dx / 2), add(scale(vol.col, ext[1] / 2 - dy / 2), scale(vol.normal, ext[2] / 2 - dz / 2))));
+  const pad = vol.ref.modality === 'CT' ? Math.round((-2000 - vol.intercept) / (vol.slope || 1)) : 0;   // outside the volume: black
+  const normal = () => norm3(cross3(view.u, view.v));
+  const set = {
+    kind: 'mpr', oblique: true, vol, view, uid: `${vol.stack.uid}/oblique-${name}`, study: vol.stack.study, series: vol.stack.series,
+    length: N, label: `MPR ${name}`, slab: 1, slabMode: 'mip', step,
+    sopAt: (i) => `oblique-${name}:${i}`,
+    indexOfWorld(P) { return Math.round(dot(sub3(P, centre), normal()) / step + (N - 1) / 2); },
+    getFrame(i) {
+      const n = normal(), u = view.u, v = view.v;
+      const half = Math.floor((set.slab - 1) / 2), mode = set.slabMode;
+      const count = 2 * half + 1;
+      const out = new Float32Array(W * H);
+      // Voxel-space increments for one pixel step along u and v.
+      const toVox = (p) => [dot(p, vol.row) / dx, dot(p, vol.col) / dy, dot(p, vol.normal) / dz];
+      const du = toVox(scale(u, s)), dv = toVox(scale(v, s));
+      const nxy = nx * ny;
+      for (let k = -half; k <= half; k++) {
+        const pc = add(centre, scale(n, (i - (N - 1) / 2 + k) * step));
+        const p0 = sub3(add(pc, add(scale(u, -(W - 1) / 2 * s), scale(v, -(H - 1) / 2 * s))), vol.origin);
+        const o = toVox(p0);
+        for (let y = 0; y < H; y++) {
+          let fx = o[0] + dv[0] * y, fy = o[1] + dv[1] * y, fz = o[2] + dv[2] * y;
+          const row = y * W;
+          for (let x = 0; x < W; x++, fx += du[0], fy += du[1], fz += du[2]) {
+            let val = pad;
+            if (fx >= 0 && fy >= 0 && fz >= 0 && fx <= nx - 1 && fy <= ny - 1 && fz <= nz - 1) {
+              const x0 = fx | 0, y0 = fy | 0, z0 = fz | 0;
+              const x1 = x0 < nx - 1 ? x0 + 1 : x0, y1 = y0 < ny - 1 ? y0 + 1 : y0, z1 = z0 < nz - 1 ? z0 + 1 : z0;
+              const ax = fx - x0, ay = fy - y0, az = fz - z0;
+              const a = z0 * nxy, b = z1 * nxy, r0 = y0 * nx, r1 = y1 * nx;
+              const c00 = data[a + r0 + x0] * (1 - ax) + data[a + r0 + x1] * ax, c10 = data[a + r1 + x0] * (1 - ax) + data[a + r1 + x1] * ax;
+              const c01 = data[b + r0 + x0] * (1 - ax) + data[b + r0 + x1] * ax, c11 = data[b + r1 + x0] * (1 - ax) + data[b + r1 + x1] * ax;
+              val = (c00 * (1 - ay) + c10 * ay) * (1 - az) + (c01 * (1 - ay) + c11 * ay) * az;
+            }
+            const j = row + x;
+            if (k === -half) out[j] = val;
+            else if (mode === 'mip') { if (val > out[j]) out[j] = val; } else if (mode === 'minip') { if (val < out[j]) out[j] = val; } else out[j] += val;
+          }
+        }
+      }
+      if (mode === 'avg' && count > 1) for (let j = 0; j < out.length; j++) out[j] /= count;
+      const pc = add(centre, scale(n, (i - (N - 1) / 2) * step));
+      const ref = vol.ref;
+      return Promise.resolve({
+        pixels: out, rows: H, cols: W, samples: 1, color: false, slope: vol.slope, intercept: vol.intercept,
+        photometric: 'MONOCHROME2', invertDefault: false, min: 0, max: 0, rowSpacing: s, colSpacing: s, calibrated: true, spacingSource: 'MPR',
+        iop: [...u, ...v], ipp: add(pc, add(scale(u, -(W - 1) / 2 * s), scale(v, -(H - 1) / 2 * s))), wc: vol.wc, ww: vol.ww, ds: ref.ds,
+        sop: `${set.sopAt(i)}@${u.map((q) => q.toFixed(4)).join(',')}|${v.map((q) => q.toFixed(4)).join(',')}`,
+        modality: ref.modality, units: ref.units, instanceNumber: i + 1, sliceThickness: step * count, derived: true, slabCount: count, slabMode: mode,
+      });
+    },
+  };
+  return set;
+}
+function sub3(a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; }

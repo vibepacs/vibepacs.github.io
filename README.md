@@ -17,7 +17,8 @@ that you are not permitted to process on your own computer.**
 | Worklist | Search, modality/status filters, sorting, prior-study indicator, report status, keyboard navigation |
 | Viewer | 1×1 – 2×3 layouts, stack scroll, cine, window/level with CT presets, zoom, pan, rotate, flip, invert, radiological default orientation, orientation markers, scale bar, pixel/HU readout |
 | Measurements | Length, angle, elliptical/rectangular ROI (mean, SD, min, max, area), point value, labelled arrows; editable, persistent per user |
-| 3D | Orthogonal MPR with linked 3D crosshair, MIP/MinIP/average slabs, reference lines, cross-series cursor |
+| 3D | MPR with linked 3D crosshair, freely tilted (oblique) planes with trilinear interpolation, MIP/MinIP/average slabs, reference lines, cross-series cursor |
+| Conferences | Demonstration lists: collect studies and bookmarked views (series, image, window), add notes, reorder, and present them as a session that steps through the cases |
 | Comparison | Side-by-side prior study with automatic registration along the scan axis (profile and image correlation), matched magnification, synchronised scrolling, manual override |
 | Reporting | Structured report with templates, measurement insertion, draft/final workflow, prior reports, text export and print |
 | Other | Key images, DICOM attribute browser, PNG export, German/English UI, audit trail |
@@ -100,7 +101,7 @@ credentials) and for what is deliberately not claimed.
 ## Known limitations
 
 No DICOM network services (C-STORE, DICOMweb), no server-side storage or user management,
-no JPEG 2000 / JPEG-LS, no oblique or curved reformation, no volume rendering, no structured
+no JPEG 2000 / JPEG-LS, no curved reformation, no volume rendering, no structured
 reports/segmentations/presentation states, no hanging-protocol editor, no display calibration
 (GSDF), no regulatory clearance. Annotations and reports are stored per browser profile unless
 a results repository is configured.

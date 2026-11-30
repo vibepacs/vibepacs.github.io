@@ -13,7 +13,7 @@ function annotationsOf(set) {
 export function allAnnotations(set) { return annotationsOf(set); }
 export function persistAnnotations(set) { if (set.kind === 'stack') saveAnnotations(set.uid, annotationsOf(set)); }
 
-export const NAV_TOOLS = ['scroll', 'wl', 'pan', 'zoom', 'crosshair'];
+export const NAV_TOOLS = ['scroll', 'wl', 'pan', 'zoom', 'crosshair', 'tilt'];
 const HANDLE = 7;
 
 export function imageToWorld(f, x, y) {
@@ -306,6 +306,20 @@ export class Viewport {
     const tol = Math.max(f.sliceThickness || 0, this.set.step || 0, 2) * 1.01;
     if (this.set.kind !== 'mpr' && Math.abs(q.dist) > tol) return;
     const c = this.toCanvas(q), w = this.canvas.width, hgt = this.canvas.height, gap = 12 * this._dpr;
+    // Tilted MPR: the lines are the intersections with the other two planes.
+    const lines = this.hooks.crossLines?.(this);
+    if (lines) {
+      const row = f.iop.slice(0, 3), col = f.iop.slice(3, 6), far = Math.hypot(w, hgt);
+      for (const l of lines) {
+        const e = this.toCanvas({ x: q.x + dot(l.dir, row) / f.colSpacing * 50, y: q.y + dot(l.dir, col) / f.rowSpacing * 50 });
+        const len = Math.hypot(e.x - c.x, e.y - c.y);
+        if (len < 1e-3) continue;
+        const ux = (e.x - c.x) / len, uy = (e.y - c.y) / len;
+        this._line(ctx, [{ x: c.x - ux * far, y: c.y - uy * far }, { x: c.x - ux * gap, y: c.y - uy * gap }], l.color, 1);
+        this._line(ctx, [{ x: c.x + ux * gap, y: c.y + uy * gap }, { x: c.x + ux * far, y: c.y + uy * far }], l.color, 1);
+      }
+      return;
+    }
     this._line(ctx, [{ x: 0, y: c.y }, { x: c.x - gap, y: c.y }], 'rgba(90,220,255,.8)', 1);
     this._line(ctx, [{ x: c.x + gap, y: c.y }, { x: w, y: c.y }], 'rgba(90,220,255,.8)', 1);
     this._line(ctx, [{ x: c.x, y: 0 }, { x: c.x, y: c.y - gap }], 'rgba(255,170,60,.8)', 1);
@@ -435,6 +449,7 @@ export class Viewport {
     const v = this.view;
     this.drag = { kind: tool, start: pt, last: pt, v0: { ...v }, index0: this.index, acc: 0 };
     if (tool === 'crosshair') this._setCursor(ip);
+    else if (tool === 'tilt') this.drag.angle = this._angleAt(ip);
     else if (tool === 'probe') {
       const a = { id: uid(), type: 'probe', p: [ip] };
       this.currentAnnotations().push(a); this.selected = a; this.drag = { kind: 'ann', a, handle: 0, last: ip, moved: true };
@@ -444,6 +459,14 @@ export class Viewport {
       this.drag = { kind: 'create', a: this.pending, start: pt, last: pt };
     }
     this.draw();
+  }
+
+  /** Angle (in the image plane, mm space) of a point around the 3D cursor; null without cursor. */
+  _angleAt(ip) {
+    const P = this.hooks.cursor3d?.(), f = this.frame;
+    if (!P || !f?.iop) return null;
+    const q = worldToImage(f, P);
+    return Math.atan2((ip.y - q.y) * f.rowSpacing, (ip.x - q.x) * f.colSpacing);
   }
 
   _setCursor(ip) {
@@ -480,6 +503,12 @@ export class Viewport {
       case 'pan': v.panX += dx; v.panY += dy; this.draw(); break;
       case 'zoom': this._zoomAt(d.start, Math.exp(-dy * 0.006 / this._dpr)); break;
       case 'crosshair': this._setCursor(ip); break;
+      case 'tilt': {
+        const a = this._angleAt(ip);
+        if (a !== null && d.angle !== null) { let t = a - d.angle; if (t > Math.PI) t -= 2 * Math.PI; if (t < -Math.PI) t += 2 * Math.PI; this.hooks.onTilt?.(this, t); }
+        d.angle = a;
+        break;
+      }
       case 'create': d.a.p[1] = ip; this.draw(); break;
       case 'ann': {
         d.moved = true;
@@ -509,6 +538,7 @@ export class Viewport {
     else if (d.kind === 'wl') countUse('tool.wl');
     else if (d.kind === 'zoom') countUse('tool.zoom');
     else if (d.kind === 'pan') countUse('tool.pan');
+    else if (d.kind === 'tilt') countUse('tool.tilt');
   }
 
   deleteSelected() {
