@@ -308,8 +308,11 @@ export class Viewport {
     const c = this.toCanvas(q), w = this.canvas.width, hgt = this.canvas.height, gap = 12 * this._dpr;
     // Tilted MPR: the lines are the intersections with the other two planes.
     const lines = this.hooks.crossLines?.(this);
+    this._cross = null;
     if (lines) {
       const row = f.iop.slice(0, 3), col = f.iop.slice(3, 6), far = Math.hypot(w, hgt);
+      const grip = 0.36 * Math.min(w, hgt);            // distance of the tilt handles from the centre
+      this._cross = { c, grip, dirs: [] };
       for (const l of lines) {
         const e = this.toCanvas({ x: q.x + dot(l.dir, row) / f.colSpacing * 50, y: q.y + dot(l.dir, col) / f.rowSpacing * 50 });
         const len = Math.hypot(e.x - c.x, e.y - c.y);
@@ -317,7 +320,14 @@ export class Viewport {
         const ux = (e.x - c.x) / len, uy = (e.y - c.y) / len;
         this._line(ctx, [{ x: c.x - ux * far, y: c.y - uy * far }, { x: c.x - ux * gap, y: c.y - uy * gap }], l.color, 1);
         this._line(ctx, [{ x: c.x + ux * gap, y: c.y + uy * gap }, { x: c.x + ux * far, y: c.y + uy * far }], l.color, 1);
+        this._cross.dirs.push({ ux, uy });
+        // Handles: drag the outer part of a line to tilt, the centre to move.
+        for (const sgn of [-1, 1]) {
+          ctx.beginPath(); ctx.arc(c.x + sgn * ux * grip, c.y + sgn * uy * grip, 5 * this._dpr, 0, 2 * Math.PI);
+          ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fill(); ctx.lineWidth = 1.5 * this._dpr; ctx.strokeStyle = l.color; ctx.stroke();
+        }
       }
+      ctx.beginPath(); ctx.arc(c.x, c.y, 4 * this._dpr, 0, 2 * Math.PI); ctx.lineWidth = 1.5 * this._dpr; ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.stroke();
       return;
     }
     this._line(ctx, [{ x: 0, y: c.y }, { x: c.x - gap, y: c.y }], 'rgba(90,220,255,.8)', 1);
@@ -448,8 +458,12 @@ export class Viewport {
     }
     const v = this.view;
     this.drag = { kind: tool, start: pt, last: pt, v0: { ...v }, index0: this.index, acc: 0 };
-    if (tool === 'crosshair') this._setCursor(ip);
-    else if (tool === 'tilt') this.drag.angle = this._angleAt(ip);
+    if (tool === 'crosshair') {
+      const part = e.button === 0 ? this._crossPart(pt) : null;
+      if (part === 'tilt') { this.drag.kind = 'tilt'; this.drag.angle = this._angleAt(ip); }
+      else if (part === 'move') { const q = this.toImage(this._cross.c); this.drag.offset = { x: q.x - ip.x, y: q.y - ip.y }; }   // grab without a jump
+      else this._setCursor(ip);
+    } else if (tool === 'tilt') this.drag.angle = this._angleAt(ip);
     else if (tool === 'probe') {
       const a = { id: uid(), type: 'probe', p: [ip] };
       this.currentAnnotations().push(a); this.selected = a; this.drag = { kind: 'ann', a, handle: 0, last: ip, moved: true };
@@ -469,6 +483,22 @@ export class Viewport {
     return Math.atan2((ip.y - q.y) * f.rowSpacing, (ip.x - q.x) * f.colSpacing);
   }
 
+  /**
+   * Which part of the MPR crosshair is under a canvas point: 'move' (centre), 'tilt' (outer
+   * part of a line) or null. Only used with the crosshair tool.
+   */
+  _crossPart(pt) {
+    const x = this._cross;
+    if (!x) return null;
+    const d0 = Math.hypot(pt.x - x.c.x, pt.y - x.c.y), near = 9 * this._dpr, centre = Math.min(0.5 * x.grip, 46 * this._dpr);
+    if (d0 <= 14 * this._dpr) return 'move';
+    for (const l of x.dirs) {
+      const perp = Math.abs((pt.x - x.c.x) * l.uy - (pt.y - x.c.y) * l.ux);
+      if (perp <= near) return d0 <= centre ? 'move' : 'tilt';
+    }
+    return null;
+  }
+
   _setCursor(ip) {
     const P = imageToWorld(this.frame, ip.x, ip.y);
     if (P) this.hooks.onCursor3d?.(P, this);
@@ -484,7 +514,11 @@ export class Viewport {
       this.hover = `X ${x} Y ${y}  ${fmtNum(val, Number.isInteger(val) ? 0 : 1)} ${f.units || ''}`;
     } else this.hover = null;
     if (this.pending?.stage === 2) { this.pending.p[2] = ip; this.draw(); return; }
-    if (!d) { this._overlay(); return; }
+    if (!d) {
+      const part = this.hooks.tool?.() === 'crosshair' ? this._crossPart(pt) : null;
+      this.el.style.cursor = part === 'tilt' ? 'grab' : part === 'move' ? 'move' : '';
+      this._overlay(); return;
+    }
     const dx = pt.x - d.last.x, dy = pt.y - d.last.y, v = this.view;
     switch (d.kind) {
       case 'scroll': {
@@ -502,7 +536,7 @@ export class Viewport {
       }
       case 'pan': v.panX += dx; v.panY += dy; this.draw(); break;
       case 'zoom': this._zoomAt(d.start, Math.exp(-dy * 0.006 / this._dpr)); break;
-      case 'crosshair': this._setCursor(ip); break;
+      case 'crosshair': this._setCursor(d.offset ? { x: ip.x + d.offset.x, y: ip.y + d.offset.y } : ip); break;
       case 'tilt': {
         const a = this._angleAt(ip);
         if (a !== null && d.angle !== null) { let t = a - d.angle; if (t > Math.PI) t -= 2 * Math.PI; if (t < -Math.PI) t += 2 * Math.PI; this.hooks.onTilt?.(this, t); }

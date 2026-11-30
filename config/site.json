@@ -51,5 +51,6 @@
     "user": "demo",
     "password": "vibepacs-demo"
   },
-  "sessionTimeoutMinutes": 20
+  "sessionTimeoutMinutes": 20,
+  "evaluationColor": "#e9c46a"
 }

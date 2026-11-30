@@ -55,9 +55,10 @@ export function viewerScreen(root, studyUid, params, nav) {
     onTilt: (vp, angle) => tilt(vp, angle),
     crossLines: (vp) => {
       const m = state.mpr, k = viewports.indexOf(vp);
-      if (!m?.views || k < 0 || k > 2) return null;
-      const nk = cross(m.views[k].u, m.views[k].v), colors = ['rgba(90,220,255,.85)', 'rgba(255,170,60,.85)', 'rgba(170,255,120,.85)'];
-      return [0, 1, 2].filter((j) => j !== k).map((j) => ({ dir: cross(nk, cross(m.views[j].u, m.views[j].v)), color: colors[j] }));
+      if (!m || k < 0 || k > 2) return null;
+      const views = m.views || (m.std ||= standardViews(m.vol));
+      const nk = cross(views[k].u, views[k].v), colors = ['rgba(90,220,255,.85)', 'rgba(255,170,60,.85)', 'rgba(170,255,120,.85)'];
+      return [0, 1, 2].filter((j) => j !== k).map((j) => ({ dir: cross(nk, cross(views[j].u, views[j].v)), color: colors[j] }));
     },
     onMaximize: (vp) => toggleMaximize(vp),
     onDrop: (vp, data) => { const [su, ru] = data.split('|'); const st = findStudy(su), se = st?.series.find((x) => x.uid === ru); if (se) loadSeries(viewports.indexOf(vp), st, se); },
@@ -386,7 +387,7 @@ export function viewerScreen(root, studyUid, params, nav) {
       ['↑ ↓ / Bild↑ Bild↓ / Pos1 Ende', T('Blättern (1 / 10 / Anfang, Ende)', 'Scroll (1 / 10 / first, last)')],
       ['S W P Z', T('Blättern, Fenstern, Verschieben, Zoom', 'Scroll, window, pan, zoom')],
       ['L A E R H T', T('Länge, Winkel, Ellipse, Rechteck, Punktwert, Pfeil', 'Length, angle, ellipse, rectangle, point value, arrow')],
-      ['C / M / G', T('3D-Fadenkreuz / MPR / Ebenen kippen', '3D crosshair / MPR / tilt planes')], ['D', T('Ansicht in die Demonstrationsliste', 'Add view to the demonstration list')], ['N / B', T('Demonstration: nächster / vorheriger Fall', 'Demonstration: next / previous case')], ['1 – 6', T('CT-Fenster-Voreinstellungen', 'CT window presets')],
+      ['C / M', T('3D-Fadenkreuz / MPR', '3D crosshair / MPR')], [T('MPR-Linien', 'MPR lines'), T('außen ziehen = Ebenen kippen, in der Mitte ziehen = verschieben', 'drag the outer part = tilt planes, drag the centre = move')], ['D', T('Ansicht in die Demonstrationsliste', 'Add view to the demonstration list')], ['N / B', T('Demonstration: nächster / vorheriger Fall', 'Demonstration: next / previous case')], ['1 – 6', T('CT-Fenster-Voreinstellungen', 'CT window presets')],
       ['I / 0', T('Invertieren / Ansicht zurücksetzen', 'Invert / reset view')], ['K', T('Schlüsselbild', 'Key image')],
       [T('Leertaste', 'Space'), 'Cine'], [T('Entf', 'Del'), T('Markierte Messung löschen', 'Delete selected measurement')],
     ];
@@ -396,7 +397,8 @@ export function viewerScreen(root, studyUid, params, nav) {
   function bookmark() {
     const vp = viewports[state.active];
     if (!vp?.frame || vp.set.kind !== 'stack') return;
-    addToActiveList({ studyUid: vp.set.study.uid, seriesUid: vp.set.series.uid, index: vp.index, wc: vp.view.wc, ww: vp.view.ww });
+    const v = vp.view;
+    addToActiveList(vp.set.study, { seriesUid: vp.set.series.uid, index: vp.index, wc: v.wc, ww: v.ww, zoom: v.zoom, panX: v.panX / vp.canvas.width, panY: v.panY / vp.canvas.height, invert: v.invert });
   }
 
   async function exportImage() {
@@ -446,7 +448,6 @@ export function viewerScreen(root, studyUid, params, nav) {
         btn(icon('reset'), T('Ansicht zurücksetzen (0)', 'Reset view (0)'), () => { vp.reset(); renderToolbar(); }, false, !f)),
       h('div.tb-group', layout,
         btn('MPR', T('Multiplanare Rekonstruktion (M)', 'Multiplanar reformation (M)'), () => (state.mpr ? exitMpr() : enterMpr()), !!state.mpr, !f || (!state.mpr && vp.set.length < 5)), slab,
-        state.mpr ? btn(icon('tilt'), T('Ebenen kippen (G): im Bild um das Fadenkreuz ziehen', 'Tilt planes (G): drag around the crosshair'), () => { state.tool = 'tilt'; renderToolbar(); }, state.tool === 'tilt') : null,
         state.mpr?.views ? btn(T('Gerade', 'Straighten'), T('Kippung zurücksetzen', 'Reset tilt'), resetTilt) : null,
         btn(T('Vergleich', 'Compare'), T('Mit Voruntersuchung vergleichen', 'Compare with prior study'), compare, false, !priors.length),
         btn(icon('sync'), state.registration ? T('Synchron blättern (automatisch registriert)', 'Synchronised scrolling (registered automatically)') : T('Synchron blättern', 'Synchronised scrolling'), () => setSync(!state.sync), state.sync, viewports.length < 2 || !!state.mpr),
@@ -456,7 +457,7 @@ export function viewerScreen(root, studyUid, params, nav) {
       h('div.tb-group', btn(icon('star', isKey), T('Schlüsselbild (K)', 'Key image (K)'), keyImage, isKey, !f || vp.set.kind !== 'stack'),
         btn(icon('tags'), T('DICOM-Attribute', 'DICOM attributes'), showTags, false, !f),
         btn(icon('export'), T('Bild exportieren (PNG)', 'Export image (PNG)'), exportImage, false, !f),
-        btn(icon('bookmark'), T('Ansicht in die Demonstrationsliste übernehmen (D)', 'Add this view to the demonstration list (D)'), bookmark, false, !f || vp.set.kind !== 'stack'),
+        btn(icon('bookmark'), T('Snapshot dieser Ansicht in die Demonstrationsliste (D)', 'Snapshot of this view to the demonstration list (D)'), bookmark, false, !f || vp.set.kind !== 'stack'),
         btn(icon('smooth'), T('Bildglättung (Interpolation)', 'Image smoothing (interpolation)'), () => { state.smoothing = !state.smoothing; setPref('smoothing', state.smoothing); viewports.forEach((x) => x.draw()); renderToolbar(); }, state.smoothing),
         btn(icon('help'), T('Bedienung / Tastenkürzel', 'Controls / shortcuts'), showHelp)),
       status);
@@ -479,7 +480,6 @@ export function viewerScreen(root, studyUid, params, nav) {
     else if (k === 'i' && vp?.frame) { vp.view.invert = !vp.view.invert; vp.draw(); renderToolbar(); }
     else if (k === '0' && vp?.frame) { vp.reset(); renderToolbar(); }
     else if (k === 'm') (state.mpr ? exitMpr() : enterMpr());
-    else if (k === 'g' && state.mpr) { state.tool = 'tilt'; renderToolbar(); }
     else if (k === 'k') keyImage();
     else if (k === 'd') bookmark();
     else if ((k === 'delete' || k === 'backspace') && vp) vp.deleteSelected();
@@ -579,7 +579,17 @@ export function viewerScreen(root, studyUid, params, nav) {
     if (params.get('compare')) compare();
     // Demonstration session: show the bookmarked series, image and window.
     const it = session?.item, se = it?.seriesUid ? study.series.find((x) => x.uid === it.seriesUid) : null;
-    if (se) { await loadSeries(0, study, se, it.index ?? null); if (it.wc !== null && it.wc !== undefined && viewports[0].frame && !viewports[0].frame.color) viewports[0].setWindow(it.wc, it.ww); renderToolbar(); }
+    if (se) {
+      setLayout(1, 1, false);
+      await loadSeries(0, study, se, it.index ?? null);
+      const x = viewports[0];
+      if (x.frame) {
+        if (it.wc != null && !x.frame.color) x.setWindow(it.wc, it.ww);
+        if (it.zoom) Object.assign(x.view, { zoom: it.zoom, panX: (it.panX || 0) * x.canvas.width, panY: (it.panY || 0) * x.canvas.height, invert: !!it.invert });
+        x.draw();
+      }
+      renderToolbar();
+    }
   })();
   renderToolbar();
 

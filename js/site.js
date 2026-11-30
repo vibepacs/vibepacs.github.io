@@ -13,6 +13,7 @@ export async function loadSite() {
   const root = document.documentElement.style;
   if (/^#[0-9a-f]{6}$/i.test(site.accent || '')) root.setProperty('--accent', site.accent);
   if (/^#[0-9a-f]{6}$/i.test(site.accentText || '')) root.setProperty('--accent-text', site.accentText);
+  if (/^#[0-9a-f]{6}$/i.test(site.evaluationColor || '')) root.setProperty('--eval', site.evaluationColor);
   document.title = [site.product, site.institution].filter(Boolean).join(' · ');
   return site;
 }

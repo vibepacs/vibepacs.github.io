@@ -17,8 +17,9 @@ that you are not permitted to process on your own computer.**
 | Worklist | Search, modality/status filters, sorting, prior-study indicator, report status, keyboard navigation |
 | Viewer | 1×1 – 2×3 layouts, stack scroll, cine, window/level with CT presets, zoom, pan, rotate, flip, invert, radiological default orientation, orientation markers, scale bar, pixel/HU readout |
 | Measurements | Length, angle, elliptical/rectangular ROI (mean, SD, min, max, area), point value, labelled arrows; editable, persistent per user |
-| 3D | MPR with linked 3D crosshair, freely tilted (oblique) planes with trilinear interpolation, MIP/MinIP/average slabs, reference lines, cross-series cursor |
-| Conferences | Demonstration lists: collect studies and bookmarked views (series, image, window), add notes, reorder, and present them as a session that steps through the cases |
+| 3D | MPR with linked 3D crosshair, freely tilted (oblique) planes with trilinear interpolation (drag the outer part of a crosshair line to tilt, the centre to move), MIP/MinIP/average slabs, reference lines, cross-series cursor |
+| Conferences | Demonstration lists: one entry per patient with any number of snapshots (series, image, window, zoom), notes, reordering, and a session mode that steps through all views |
+| Guidance | Quick guide shown at the first sign-in and available from the worklist |
 | Comparison | Side-by-side prior study with automatic registration along the scan axis (profile and image correlation), matched magnification, synchronised scrolling, manual override |
 | Reporting | Structured report with templates, measurement insertion, draft/final workflow, prior reports, text export and print |
 | Other | Key images, DICOM attribute browser, PNG export, German/English UI, audit trail |
@@ -55,8 +56,8 @@ local mode: the evaluation is kept in the browser, queued for upload and offered
 
 ## Adapting it to a department
 
-`config/site.json` sets product and institution name, accent colour, CT window presets and the
-report footer. The shipped configuration uses the neutral name "Vibe Radiology". Report templates and the
+`config/site.json` sets product and institution name, accent colour, the colour of the evaluation
+interface, CT window presets, the session time-out and the report footer. The shipped configuration uses the neutral name "Vibe Radiology". Report templates and the
 evaluation protocol are in `js/protocol.js`.
 
 ## Demo data

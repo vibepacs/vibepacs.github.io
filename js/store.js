@@ -145,19 +145,37 @@ export async function submitEvaluation(e) {
 }
 
 // --- demonstration lists (conference / tumour-board sessions) -----------------------------
-export const getDemoLists = () => read(ns('demolists'), []);
+// list = { id, name, created, cases: [{ id, patientId, note, views: [{ id, studyUid, seriesUid?, index?, wc?, ww?, zoom?, panX?, panY?, note }] }] }
+// Every patient appears once; snapshots of that patient are collected under it.
+const newId = () => String(Date.now()) + Math.random().toString(16).slice(2, 6);
+export function getDemoLists() {
+  const lists = read(ns('demolists'), []);
+  for (const l of lists) {                              // older format: flat list of items
+    if (!l.cases) { l.cases = []; for (const it of l.items || []) placeView(l, it.patientId || it.studyUid, it); delete l.items; }
+  }
+  return lists;
+}
 export const saveDemoLists = (lists) => write(ns('demolists'), lists);
 export const getActiveDemoList = () => { const lists = getDemoLists(), id = getPrefs().demoList; return lists.find((l) => l.id === id) || lists[0] || null; };
-/** Adds a study (optionally with a bookmarked view) to a list; creates the first list if needed. */
-export function addToDemoList(listId, item) {
+function placeView(list, patientId, view) {
+  let c = list.cases.find((x) => x.patientId === patientId);
+  if (!c) { c = { id: newId(), patientId, note: '', views: [] }; list.cases.push(c); }
+  // A plain "whole study" entry is not repeated.
+  if (!view.seriesUid && c.views.some((v) => v.studyUid === view.studyUid && !v.seriesUid)) return false;
+  c.views.push({ id: newId(), note: '', ...view });
+  return true;
+}
+/** Adds a study or a snapshot to a list, under the entry of its patient. */
+export function addToDemoList(listId, patientId, view) {
   const lists = getDemoLists();
   const list = lists.find((l) => l.id === listId);
   if (!list) return null;
-  list.items.push({ id: String(Date.now()) + Math.random().toString(16).slice(2, 6), note: '', ...item });
+  const added = placeView(list, patientId, view);
   saveDemoLists(lists);
-  audit('demolist.add', { list: list.name, studyUid: item.studyUid });
-  return list;
+  if (added) audit('demolist.add', { list: list.name, studyUid: view.studyUid, snapshot: !!view.seriesUid });
+  return { list, added };
 }
+export const countViews = (list) => list.cases.reduce((a, c) => a + c.views.length, 0);
 
 // --- user preferences ---------------------------------------------------------------
 export const getPrefs = () => read(ns('prefs'), {});
