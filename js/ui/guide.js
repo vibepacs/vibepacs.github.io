@@ -2,7 +2,7 @@
 import { T, h, modal } from '../util.js';
 import { icon } from '../icons.js';
 import { getPrefs, setPref } from '../store.js';
-import { isDemoUser } from '../auth.js';
+import { isDemoUser, currentUser } from '../auth.js';
 
 const key = (k) => h('kbd', k);
 const row = (lead, text) => h('div.guide-row', h('div.guide-lead', lead), h('div', text));
@@ -64,7 +64,8 @@ export function showGuide() {
     const pg = ps[i];
     body.className = `guide${pg.eval ? ' eval-note' : ''}`;
     body.replaceChildren(
-      h('div.guide-steps', ps.map((x, k) => h(`button.guide-dot${k === i ? '.on' : ''}`, { title: x.title, onclick: () => { i = k; render(); } }, k + 1))),
+      h('div.guide-steps', ps.map((x, k) => h(`button.guide-dot${k === i ? '.on' : ''}`, { title: x.title, onclick: () => { i = k; render(); } }, k + 1)),
+        h('div.spacer'), h('button.guide-skip', { onclick: () => close() }, T('Überspringen', 'Skip') + ' ✕')),
       h('h3', pg.title), h('div.guide-body', pg.body),
       h('div.row', h('button', { disabled: i === 0, onclick: () => { i--; render(); } }, '‹ ' + T('Zurück', 'Back')), h('div.spacer'),
         i < ps.length - 1 ? h('button.primary', { onclick: () => { i++; render(); } }, T('Weiter', 'Next') + ' ›') : h('button.primary', { onclick: () => close() }, T('Los geht’s', 'Start'))));
@@ -73,5 +74,15 @@ export function showGuide() {
   close = modal(T('Kurzanleitung', 'Quick guide'), body, { wide: true, onClose: () => setPref('guideSeen', true) });
 }
 
-/** Opens the guide once per user. */
-export function showGuideOnce() { if (!getPrefs().guideSeen) showGuide(); }
+/**
+ * Opens the guide automatically: once for a rater, at every sign-in for the public test user
+ * (where it can be dismissed with "Skip", Esc or a click outside).
+ */
+export function showGuideOnce() {
+  if (isDemoUser()) {
+    const stamp = currentUser()?.loginAt || '';
+    let seen = null;
+    try { seen = sessionStorage.getItem('vp.guide.shown'); sessionStorage.setItem('vp.guide.shown', stamp); } catch { /* ignore */ }
+    if (seen !== stamp) showGuide();
+  } else if (!getPrefs().guideSeen) showGuide();
+}

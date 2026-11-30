@@ -20,16 +20,35 @@ function askNewList() {
   return name && name.trim() ? createList(name) : null;
 }
 
-/** Adds a study or a snapshot to the active list (asks for a name if there is no list yet). */
+/**
+ * Adds a study or a snapshot to a demonstration list. The reader picks the list (the one used
+ * last is preselected, Enter confirms) or creates a new one.
+ */
 export function addToActiveList(study, view, onChange) {
-  const list = getActiveDemoList() || askNewList();
-  if (!list) return;
-  const r = addToDemoList(list.id, study.patient.id, { studyUid: study.uid, ...view });
-  countUse(view?.seriesUid ? 'demolist.snapshot' : 'demolist.add');
-  const n = r.list.cases.find((c) => c.patientId === study.patient.id).views.length;
-  toast(r.added ? T(`${study.patient.name}: ${view?.seriesUid ? 'Snapshot' : 'Untersuchung'} in „${list.name}“ (${n} Ansicht${n === 1 ? '' : 'en'} für diesen Patienten)`, `${study.patient.name}: ${view?.seriesUid ? 'snapshot' : 'study'} added to "${list.name}" (${n} view${n === 1 ? '' : 's'} for this patient)`)
-    : T('Diese Untersuchung ist bereits in der Liste.', 'This study is already in the list.'), r.added ? 'ok' : 'info');
-  onChange?.();
+  const add = (list) => {
+    setPref('demoList', list.id);
+    const r = addToDemoList(list.id, study.patient.id, { studyUid: study.uid, ...view });
+    countUse(view?.seriesUid ? 'demolist.snapshot' : 'demolist.add');
+    const n = r.list.cases.find((c) => c.patientId === study.patient.id).views.length;
+    toast(r.added ? T(`${study.patient.name}: ${view?.seriesUid ? 'Snapshot' : 'Untersuchung'} in „${list.name}“ (${n} Ansicht${n === 1 ? '' : 'en'} für diesen Patienten)`, `${study.patient.name}: ${view?.seriesUid ? 'snapshot' : 'study'} added to "${list.name}" (${n} view${n === 1 ? '' : 's'} for this patient)`)
+      : T('Diese Untersuchung ist bereits in der Liste.', 'This study is already in the list.'), r.added ? 'ok' : 'info');
+    onChange?.();
+  };
+  const lists = getDemoLists(), active = getActiveDemoList();
+  if (!lists.length) { const l = askNewList(); if (l) add(l); return; }
+  let close = () => {};
+  const preferred = lists.find((l) => l.id === active?.id) || lists[0];
+  // Enter adds to the highlighted list wherever the keyboard focus happens to be.
+  const onKey = (e) => { if (e.key === 'Enter' && !e.target.matches('button')) { e.preventDefault(); e.stopPropagation(); pick(preferred); } };
+  document.addEventListener('keydown', onKey, true);
+  const pick = (l) => { close(); add(l); };
+  const buttons = lists.map((l) => h(`button.list-pick${l.id === active?.id ? '.primary' : ''}`, { onclick: () => pick(l) },
+    h('b', l.name), h('small', `${l.cases.length} ${T('Patienten', 'patients')} · ${countViews(l)} ${T('Ansichten', 'views')}${l.cases.some((c) => c.patientId === study.patient.id) ? ' · ' + T('enthält diesen Patienten', 'contains this patient') : ''}`)));
+  close = modal(T('In welche Demonstrationsliste?', 'Add to which demonstration list?'), [
+    h('p.muted', `${study.patient.name} · ${view?.seriesUid ? T('Snapshot der aktuellen Ansicht', 'snapshot of the current view') : T('ganze Untersuchung', 'whole study')}`),
+    h('div.list-picks', buttons),
+    h('div.row', h('button', { onclick: () => { close(); const l = askNewList(); if (l) add(l); } }, '+ ' + T('Neue Liste …', 'New list …')), h('div.spacer'), h('small.muted', T('Enter übernimmt die markierte Liste', 'Enter adds to the highlighted list')))], { onClose: () => document.removeEventListener('keydown', onKey, true) });
+  setTimeout(() => (buttons[lists.findIndex((l) => l.id === active?.id)] || buttons[0])?.focus(), 30);
 }
 
 const patientName = (c) => allStudies().find((s) => s.patient.id === c.patientId)?.patient.name || c.patientId;
