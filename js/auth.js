@@ -9,7 +9,7 @@ export const KDF_ITERATIONS = 310000;
 
 /**
  * Passwords are compared in a forgiving form: case, spaces, hyphens and the spelling of German
- * umlauts do not matter ("VibePACS Köln 2026" = "vibepacs-koeln-2026").
+ * umlauts do not matter ("Grüner Hügel 7" = "gruener-huegel-7").
  */
 export function normalizePassword(password) {
   return password.normalize('NFKC').toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[\s\-_.]+/g, '');

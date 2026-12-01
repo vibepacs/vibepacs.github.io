@@ -145,6 +145,23 @@ export function adminScreen(root, nav) {
         h('button', { disabled: !list.length, onclick: () => download('vibepacs-results.json', JSON.stringify(list, null, 1)) }, T('JSON (für das Paper)', 'JSON (for the paper)')))].filter(Boolean));
   }
 
+  // ----- own password ----------------------------------------------------------------
+  // The new password is typed only here, in the browser. The result is the encrypted account
+  // record (the same kind of record that is public in config/access.json); it contains neither
+  // the password nor anything that reveals it directly.
+  const pw1 = h('input', { type: 'password', autocomplete: 'new-password', placeholder: T('Neues Passwort', 'New password') });
+  const pw2 = h('input', { type: 'password', autocomplete: 'new-password', placeholder: T('Wiederholen', 'Repeat') });
+  const pwRecord = h('textarea', { rows: 4, readOnly: true, placeholder: T('Hier erscheint der verschlüsselte Eintrag.', 'The encrypted record appears here.') });
+  async function makeOwnRecord() {
+    if (pw1.value.length < 6) { toast(T('Mindestens 6 Zeichen.', 'At least 6 characters.'), 'warn'); return; }
+    if (pw1.value !== pw2.value) { toast(T('Die beiden Eingaben stimmen nicht überein.', 'The two entries do not match.'), 'warn'); return; }
+    const u = currentUser();
+    const rec = await sealAccount({ id: u.id, name: u.name, role: u.role }, pw1.value, { token: u.token });
+    pwRecord.value = JSON.stringify(rec);
+    pw1.value = ''; pw2.value = '';
+    try { await navigator.clipboard.writeText(pwRecord.value); toast(T('Eintrag erzeugt und in die Zwischenablage kopiert.', 'Record created and copied to the clipboard.'), 'ok'); } catch { toast(T('Eintrag erzeugt – bitte markieren und kopieren.', 'Record created – please select and copy it.'), 'ok'); }
+  }
+
   const auditLog = getAudit().slice(-200).reverse();
   page.append(
     h('header.page-head', h('button.back', { onclick: () => nav('#/worklist') }, '‹ ' + T('Arbeitsliste', 'Worklist')), h('h1', T('Verwaltung', 'Administration'))),
@@ -153,6 +170,11 @@ export function adminScreen(root, nav) {
         addFiles, h('button', { onclick: () => addFiles.click() }, T('Bewertungsdateien hinzufügen (.json)', 'Add evaluation files (.json)')),
         h('button', { onclick: () => { const e = getEvaluation(); evaluations.push({ schema: 'vibepacs-evaluation/2', reader: currentUser().id, saved: new Date().toISOString(), partial: !e.submitted, ...e }); renderResults(); } }, T('Eigene Bewertung hinzufügen', 'Add own evaluation'))),
       results),
+    h('section', h('h2', T('Mein Passwort ändern', 'Change my password')),
+      h('p.muted', T('Das neue Passwort geben Sie nur hier in Ihrem Browser ein. Daraus entsteht ein verschlüsselter Eintrag, den Sie kopieren und weitergeben können (z. B. in den Chat mit Claude); er wird dann in die Zugangsdatei übernommen. Das Passwort selbst verlässt diesen Browser nicht. Hinweis: Die Zugangsdatei ist öffentlich – ein sehr kurzes oder erratbares Passwort ließe sich daran durchprobieren.', 'You type the new password only here in your browser. It produces an encrypted record that you can copy and pass on (for example into the chat with Claude) to be placed in the access file. The password itself never leaves this browser. Note: the access file is public – a very short or guessable password could be found by trying candidates against it.')),
+      h('div.form-grid', h('label', T('Neues Passwort', 'New password')), pw1, h('label', T('Wiederholen', 'Repeat')), pw2),
+      h('div.row', h('button.primary', { onclick: makeOwnRecord }, T('Verschlüsselten Eintrag erzeugen', 'Create encrypted record'))),
+      pwRecord),
     h('section', h('h2', T('Zugänge und Ergebnis-Server', 'Accounts and result server')),
       h('p.muted', T('Erzeugt die Datei config/access.json. Jeder Zugang ist ein mit dem Passwort verschlüsselter Umschlag (PBKDF2 + AES-GCM). Mit Server-Adresse und Studien-Secret (wie im Worker hinterlegt) erhält jeder Zugang ein eigenes Upload-Kennwort; ohne Secret läuft die Installation im lokalen Modus.', 'Creates config/access.json. Each account is an envelope encrypted with its password (PBKDF2 + AES-GCM). With the server address and the study secret (as stored in the worker) each account receives its own upload credential; without a secret the installation runs in local mode.')),
       h('div.form-grid', h('label', T('Ergebnis-Server', 'Result server')), endpoint, h('label', T('Studien-Secret', 'Study secret')), secret),

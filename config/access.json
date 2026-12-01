@@ -4,70 +4,70 @@
  "endpoint": "https://vibepacs-log.cathsim.workers.dev",
  "users": [
   {
-   "id": "iuga",
-   "name": "Iza Iuga",
+   "id": "ii",
+   "name": "II",
    "role": "reader",
-   "salt": "08M0pNRltyoYUjywNPSAGw==",
-   "iv": "RfpvAeMO+VfhtDca",
-   "ct": "CWcncJR5aespr5DZ1WcwcTto93XzVtyHuZuzVz6n/Q2m1IMCiSqlZwsWBecp/y9hspkGofAItRGsrR4dIfpM4PcQ5dCsmzd73OCLfB+WNFKSxw/Gi+mnWTPLnRc="
+   "salt": "y3AyL3QgOTaW9KYeLR72dQ==",
+   "iv": "gunIeaiBWDG72nl2",
+   "ct": "BuQC20TThfPr9fU0gfkjNjh4yZfnlmZ3i2e6C5NKlThOalycNheYWEDvy/zD2HYh/u8jZ4tYZsuMafz6onFB1Hm3DbVa5imSpaZLDGFuYdzOqqYAgPq9t5do73g="
   },
   {
-   "id": "beste",
-   "name": "Nedim Beste",
+   "id": "nb",
+   "name": "NB",
    "role": "reader",
-   "salt": "CPyZnnurh7PYZ8jQe7qxcg==",
-   "iv": "hHL0hPzhMkM7EoCx",
-   "ct": "fxDX/Xqd1fsfAzXHTQEJ4zshCFAVERP934x/eJ1elwUwVzdSYE2znTWZthy1wFXOpJS1dSDxC364iQYY9fLOC807pb08M/qrlQY+pYusmG0JfHg092IlkA28FsE="
+   "salt": "aykAZwuPXIjWgEmfzu8chg==",
+   "iv": "XVOI7zethOfRFZGT",
+   "ct": "sDaiw5TUWrd4WHKO0+zMnN+tTjpewhsMO5Hu7d05DpzfZ9le1VI+twyDb+GLUQ8k1yd8CdqRrO6IVFA+HcCF4kCBZYc3OXrh2QAJbMeiZB6JNbH6/5t10OZNBmc="
   },
   {
-   "id": "zopfs",
-   "name": "David Zopfs",
+   "id": "dz",
+   "name": "DZ",
    "role": "reader",
-   "salt": "siWm67xiEh2RJozxnIORVA==",
-   "iv": "UncXN+PdQ45H9ZwS",
-   "ct": "U63FUuSHRTo/Zzo51Qv0weYIwsp2imPALgxKAFtg6ctHouunqkd1h3D6VaBNlsvMAzuZxiD34PN6OIoVOVJ+0Ju6nJmrMYZyL937VVEInuuDrJTPL4HRTg4gbDo="
+   "salt": "rJT4oTXy6SMRW/9xdTkkRw==",
+   "iv": "DO+OhsSADR+Srzvc",
+   "ct": "bYpvbiCRVv283eyHO7nOUJuFp3Uf6zZd7roNmTWGonjaLgnCFIv18Bgb4U6EvgYntO67a0aFdF3Uk+fUilnNyrYlWm4VARy7YdjR3ZydMVC9BfRkN2yeNeJRPs8="
   },
   {
-   "id": "maintz",
-   "name": "David Maintz",
+   "id": "dm",
+   "name": "DM",
    "role": "reader",
-   "salt": "ZyIJrcaF1iRw0ODyRpcYdQ==",
-   "iv": "TQJpqfBu2h7z2R1z",
-   "ct": "AxVQIwCgB3gq4KDSyHXZjZz2MowDgCLaTwdlFAVwYJQt93maK1C1EsLxfd/T41xTdu6ClSkyOxiBD/rOTygyXaHPAJuhcwFjSWpuyh/5woMXbbQ+vc4SRaglbAs="
+   "salt": "R0+RxP+xBQ5ZOYc1VpR1Jw==",
+   "iv": "6pPLAjTRgTA990gc",
+   "ct": "Ub1eGnXYD3BZbAORqdPJxOpvX3nJDJ1BFLuxo+/8t8sXBKRMwWvXB/vMyBPihx67FQUheX/I7+sNvjVErglWciOlPxO18L+eC9QjjlxlEqLhaJzerc+opuqmtLI="
   },
   {
-   "id": "gertz",
-   "name": "Roman Gertz",
+   "id": "rg",
+   "name": "RG",
    "role": "reader",
-   "salt": "livfM3Ih8qmOIMe2qX30VA==",
-   "iv": "8f+CUk27ixaIxOP3",
-   "ct": "EH4psGTj1RsTiMWU8pOpULKElvmhhq1FaZe2AwxXELRy307+2fi1GZA8KBf1Y8LuoQSgd9xHTdxKAdr3J2VWUGdS6acRHWq3NjhL5y2BsZicUVxG8D95RbkFKfc="
+   "salt": "JZsY55dAo2Ar490wJJrv4g==",
+   "iv": "9zN6MfQ1oIZmTlg/",
+   "ct": "M1B+hlb3OeS3NztyC7RFzYsTgcTHheoSuwrQtfw8RFtJ8U4QVr03ZVMSmOvn7j0Bagbv2yY0XVnfuLTNhddK616DvIAgfhKCFzVXYBbfSmnCqJlFA3wA0Thbbws="
   },
   {
-   "id": "test1",
-   "name": "Test-Rater 1",
+   "id": "t1",
+   "name": "Test 1",
    "role": "reader",
    "test": true,
-   "salt": "EovSCLOeUHsH/uLzXEXZZA==",
-   "iv": "v2hV5Jk6wZVG7buS",
-   "ct": "9iJPBaWmpk8oz/UGv3IMWAaeSD+T1Lu8sWQe31IJri56EAgvLHeVXOitnzlWvEo12nbL58kYjdfnUdN8jLUH+XSyak9OmpjRipW2Jy4ERf+tuKw9Z3WLUcmpoMI="
+   "salt": "JMD93D1jNkvc7as5YcX+QQ==",
+   "iv": "UTvjirhrQDfx1KoS",
+   "ct": "fdOOb/h1JBX68UPhZPgKueNtj693NDQp364JddALNsiqbtZfC8C+EyrIYtWTcog6RNFqnvH48EdXngNTL1bA4AOPJeYRJo8tOt008H4re2gr61EMhJaBfPrAre0="
   },
   {
-   "id": "test2",
-   "name": "Test-Rater 2",
+   "id": "t2",
+   "name": "Test 2",
    "role": "reader",
    "test": true,
-   "salt": "vhRSKbIWUK2WA+izpvAAhw==",
-   "iv": "C0xBFwij2DbKX4Kn",
-   "ct": "yU08icWfiS68Qt5EuaxkAHDxKq3S5oPfrKjoJSw5POYB2nVUpgoihYdRQFZ7Eo0iQiNKUirVYibqvntIrx055h8m7O0xOy26PnXS3vpClqZ+qT/nE+AYOFB60R8="
+   "salt": "nJaALgiwCEvpVs6OPSYoEA==",
+   "iv": "5XRIhKe1yRQPvZVQ",
+   "ct": "EJNcCznjX5lPEt/eh88IyFFAYAWOHkoEptp+3hzBjvkWZesmpIaiM6sgiutQ6SGhF5Ae8htz02XOsz7saD0j0xhV5CyUfh3gP5L0i64PkgbTSemHG1C0jgq2i3k="
   },
   {
    "id": "admin",
-   "name": "Studienleitung (Admin)",
+   "name": "Admin",
    "role": "admin",
-   "salt": "Zs6SThu7MlkV2yNMFCADWA==",
-   "iv": "Yc0U7SxsekfOB2OC",
-   "ct": "+K2Cf7bZsP/nnDu6PbOOYZK61Z8B4mkeNXhxUZVCnnyDjbUmdsjfZjNwbPdAGtiPMbLHE6dCtPqKIoYiOq2uu0P9wTNDlzkuA0ffpUV6Qb/eK0CFJouKa/CVnXc="
+   "salt": "jQPJ2zz9ozPjfusoumpEfg==",
+   "iv": "U5dIxajoDLdUuyfz",
+   "ct": "5T5k17StusVqkqA8XRHptoevpH7MPzol2o2PThCjbD6i8jELYBn+jV+ClfFNMuToAa5zLFwqXkHNZuoDThLf3mwC7gxxCYuL0lN5x9rHZtY6LWlb7+k5jWr8Kds="
   },
   {
    "id": "demo",
