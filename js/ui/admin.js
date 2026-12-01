@@ -1,10 +1,10 @@
 // Administration: create the encrypted access file, collect and summarise evaluations,
 // inspect the audit trail.
-import { T, h, toast, download, fmtDateTime, fmtNum } from '../util.js';
+import { T, h, toast, download, fmtDateTime, fmtNum, modal } from '../util.js';
 import { sealAccount, randomPassword, uploadCredential, loadConfig, KDF_ITERATIONS, currentUser } from '../auth.js';
-import { fetchAllRemote, remoteConfigured, getAudit, getEvaluation } from '../store.js';
-import { TASKS, OVERALL, susScore, REGISTRATION_CASES, REGISTRATION_SCALE } from '../protocol.js';
-import { summarize, latestPerReader as latest } from '../stats.js';
+import { fetchAllRemote, deleteRemote, remoteConfigured, getAudit, getEvaluation } from '../store.js';
+import { TASKS, OVERALL, SUS, PROFILE, COMPLETION, susScore, REGISTRATION_CASES, REGISTRATION_SCALE } from '../protocol.js';
+import { summarize, latestPerReader as latest, isTestReader } from '../stats.js';
 
 const median = (a) => { if (!a.length) return NaN; const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : NaN);
@@ -14,7 +14,7 @@ const iqr = (a) => { if (!a.length) return [NaN, NaN]; const s = [...a].sort((x,
 export function adminScreen(root, nav) {
   if (currentUser()?.role !== 'admin') { root.append(h('div.center', T('Kein Zugriff.', 'Access denied.'))); return () => {}; }
   const page = h('div.page');
-  let evaluations = [];
+  let evaluations = [], serverRows = [], includeTest = false;
 
   // ----- access file ---------------------------------------------------------------
   const endpoint = h('input', { type: 'url', placeholder: 'https://vibepacs-log.<account>.workers.dev' });
@@ -53,6 +53,7 @@ export function adminScreen(root, nav) {
   async function loadRemote() {
     try {
       const all = await fetchAllRemote();
+      serverRows = all;
       evaluations = all.filter((r) => r.kind === 'evaluation').map((r) => r.data).filter((e) => e.schema?.startsWith('vibepacs-evaluation'));
       toast(`${evaluations.length} ${T('Bewertungen geladen', 'evaluations loaded')}`, 'ok');
     } catch (e) { toast(T('Abruf fehlgeschlagen: ', 'Fetch failed: ') + e.message, 'error'); }
@@ -73,15 +74,51 @@ export function adminScreen(root, nav) {
       median((e.timings || []).filter((t) => t.name === 'series.load').map((t) => t.ms)), e.client?.screen, e.client?.ua].map(esc).join(','));
     return [header.join(','), ...lines].join('\n');
   }
+  /** Everything one rater entered, for checking that results arrive completely. */
+  function showReader(e) {
+    const label = (pairs, v) => (pairs.find(([k]) => k === v) || [])[1] || (v ?? '–');
+    const reg = e.autoRegistration || {};
+    modal(`${e.readerName || e.reader} (${e.reader})${isTestReader(e) ? ' · TEST' : ''}`, [
+      h('p.muted', `${e.submitted && !e.partial ? T('Abgeschlossen', 'Final') + ' ' + fmtDateTime(e.submitted) : T('Läuft noch – letzter Stand', 'In progress – last saved') + ' ' + fmtDateTime(e.saved)} · SUS ${fmtNum(susScore(e.sus) ?? NaN, 1)}`),
+      h('h3', T('Angaben zur Person', 'Profile')),
+      h('table.wl', h('tbody', PROFILE().map((f) => h('tr', h('td', f.label), h('td', f.options ? label(f.options, e.profile?.[f.id]) : (e.profile?.[f.id] ?? '–')))))),
+      h('h3', T('Aufgaben', 'Tasks')),
+      h('table.wl', h('thead', h('tr', [T('Aufgabe', 'Task'), T('Gelöst', 'Completed'), T('Bewertung 1–5', 'Rating 1–5'), T('Kommentar', 'Comment')].map((c) => h('th', c)))),
+        h('tbody', TASKS().map((t) => { const x = e.tasks?.[t.id] || {}; return h('tr', h('td', t.title), h('td', x.done ? label(COMPLETION(), x.done) : h('span.badge.new', T('offen', 'open'))), h('td', x.rating ?? '–'), h('td', x.comment || '')); }))),
+      h('h3', T('Registrierung der Voruntersuchung', 'Registration of the prior study')),
+      h('table.wl', h('thead', h('tr', [T('Fall', 'Case'), T('Urteil des Raters', 'Rater judgement'), T('Automatik', 'Automatic'), T('Übereinstimmung', 'Agreement'), T('von Hand korrigiert', 'corrected manually'), T('Kommentar', 'Comment')].map((c) => h('th', c)))),
+        h('tbody', REGISTRATION_CASES().map((c) => { const x = e.registration?.[c.id] || {}; const a = Object.entries(reg).filter(([k]) => k.startsWith(c.id + ':')).map(([, v]) => v)[0] || {};
+          return h('tr', h('td', c.label), h('td', x.rating ? label(REGISTRATION_SCALE(), x.rating) : h('span.badge.new', T('offen', 'open'))), h('td', a.auto === undefined ? '–' : a.auto ? T('gelungen', 'succeeded') : T('fehlgeschlagen', 'failed')), h('td', a.score ?? '–'), h('td', a.corrected ? T('ja', 'yes') : a.auto === undefined ? '–' : T('nein', 'no')), h('td', x.comment || '')); }))),
+      h('h3', 'System Usability Scale'),
+      h('table.wl', h('tbody', SUS().map((q, i) => h('tr', h('td', `${i + 1}. ${q}`), h('td', e.sus?.[i] ?? h('span.badge.new', T('offen', 'open'))))))),
+      h('h3', T('Gesamturteil', 'Overall judgement')),
+      h('table.wl', h('tbody', OVERALL().map(([id, q]) => h('tr', h('td', q), h('td', e.overall?.[id] ?? h('span.badge.new', T('offen', 'open'))))),
+        h('tr', h('td', T('Gesamteindruck im Vergleich zum klinischen PACS', 'Overall impression compared with the clinical PACS')), h('td', e.overall?.global ?? h('span.badge.new', T('offen', 'open')))),
+        [['missing', T('Vermisste Funktionen', 'Missing functions')], ['bugs', T('Fehler / Probleme', 'Errors / problems')], ['comments', T('Anmerkungen', 'Comments')]].map(([k, l]) => h('tr', h('td', l), h('td', e.overall?.[k] || '–'))))),
+      h('h3', T('Automatisch erfasst', 'Recorded automatically')),
+      h('p.muted', `${T('Funktionsnutzung', 'Feature use')}: ${Object.entries(e.usage || {}).map(([k, v]) => `${k} ${v}`).join(', ') || '–'}`),
+      h('p.muted', `${T('Protokolleinträge', 'Audit entries')}: ${(e.audit || []).length} · ${T('Ladezeiten', 'load timings')}: ${(e.timings || []).length} · ${e.client?.screen || ''} · ${(e.client?.ua || '').slice(0, 90)}`),
+    ], { wide: true });
+  }
+
+  async function deleteReader(reader) {
+    const keys = serverRows.filter((r) => r.data?.reader === reader).map((r) => r.key);
+    if (!keys.length) { evaluations = evaluations.filter((e) => e.reader !== reader); renderResults(); return; }
+    if (!window.confirm(T(`Alle ${keys.length} gespeicherten Einträge von „${reader}“ auf dem Server löschen?`, `Delete all ${keys.length} stored records of "${reader}" on the server?`))) return;
+    try { for (const k of keys) await deleteRemote(k); toast(T('Gelöscht. Die Liste aktualisiert sich nach einigen Sekunden.', 'Deleted. The list updates after a few seconds.'), 'ok'); } catch (e) { toast(T('Löschen fehlgeschlagen: ', 'Delete failed: ') + e.message, 'error'); }
+    serverRows = serverRows.filter((r) => r.data?.reader !== reader); evaluations = evaluations.filter((e) => e.reader !== reader); renderResults();
+  }
+
   function renderResults() {
-    const list = latestPerReader();
+    const everyone = latestPerReader();
+    const list = everyone.filter((e) => includeTest || !isTestReader(e));
     const sus = list.map((e) => susScore(e.sus)).filter((v) => v !== null);
     const glob = list.map((e) => e.overall?.global).filter(Boolean);
     const loads = list.flatMap((e) => (e.timings || []).filter((t) => t.name === 'series.load').map((t) => t.ms / 1000));
     const [q1, q3] = iqr(sus);
-    results.replaceChildren(
+    results.replaceChildren(...[
       h('div.stats',
-        h('div.stat', h('b', list.length), h('span', T('Reader', 'Readers'))),
+        h('div.stat', h('b', list.length), h('span', includeTest ? T('Reader (inkl. Test)', 'Readers (incl. test)') : T('Reader (ohne Test-Rater)', 'Readers (without test raters)'))),
         h('div.stat', h('b', fmtNum(mean(sus), 1)), h('span', `SUS ${T('Mittelwert', 'mean')} (SD ${fmtNum(sd(sus), 1)})`)),
         h('div.stat', h('b', fmtNum(median(sus), 1)), h('span', `SUS Median (IQR ${fmtNum(q1, 1)}–${fmtNum(q3, 1)})`)),
         h('div.stat', h('b', fmtNum(median(glob), 1)), h('span', T('Gesamt vs. klinisches PACS (Median, 1–5)', 'Overall vs clinical PACS (median, 1–5)'))),
@@ -92,13 +129,20 @@ export function adminScreen(root, nav) {
           return h('tr', h('td', t.title), h('td', n('yes')), h('td', n('partly')), h('td', n('no')), h('td', fmtNum(median(a.map((x) => x.rating).filter(Boolean)), 1))); }))),
       h('h3', T('Automatische Registrierung der Voruntersuchungen', 'Automatic registration of prior studies')),
       h('table.wl', h('thead', h('tr', [T('Fall', 'Case'), ...REGISTRATION_SCALE().map(([, l]) => l), T('automatisch gelungen', 'automatic success'), T('manuell korrigiert', 'corrected manually'), T('Übereinstimmung (Median)', 'Agreement (median)')].map((c) => h('th', c)))),
-        h('tbody', summarize(evaluations, { tasks: TASKS().map((t) => ({ id: t.id, label: t.title })), cases: REGISTRATION_CASES(), overall: OVERALL().map(([id]) => id), includePartial: true }).registration.map((r) =>
+        h('tbody', summarize(evaluations, { tasks: TASKS().map((t) => ({ id: t.id, label: t.title })), cases: REGISTRATION_CASES(), overall: OVERALL().map(([id]) => id), includePartial: true, includeTest }).registration.map((r) =>
           h('tr', h('td', r.label), h('td', r.counts.exact), h('td', r.counts.minor), h('td', r.counts.major), h('td', r.counts.failed), h('td', `${r.autoOk}/${r.autoRuns}`), h('td', r.corrected), h('td', fmtNum(r.score, 2)))))),
-      h('h3', T('Reader', 'Readers')),
-      h('table.wl', h('thead', h('tr', ['ID', 'Status', T('Position', 'Role'), T('Jahre', 'Years'), 'PACS', 'SUS', T('Gesamt', 'Overall'), T('Stand', 'Last saved')].map((c) => h('th', c)))),
-        h('tbody', list.map((e) => h('tr', h('td', e.reader), h('td', h(`span.badge.${e.submitted && !e.partial ? 'final' : 'draft'}`, e.submitted && !e.partial ? T('abgeschlossen', 'final') : T('läuft', 'in progress'))), h('td', e.profile?.role || ''), h('td', e.profile?.years ?? ''), h('td', e.profile?.pacs || ''), h('td', fmtNum(susScore(e.sus) ?? NaN, 1)), h('td', e.overall?.global || ''), h('td', fmtDateTime(e.saved || e.submitted)))))),
+      h('h3', T('Rater – Zeile anklicken, um alle Angaben zu sehen', 'Raters – click a row to see every entry')),
+      h('table.wl', h('thead', h('tr', [T('Name', 'Name'), 'ID', 'Status', T('Aufgaben', 'Tasks'), T('Registrierung', 'Registration'), 'SUS', T('Gesamt', 'Overall'), T('Stand', 'Last saved'), ''].map((c) => h('th', c)))),
+        h('tbody', everyone.map((e) => { const nt = TASKS().filter((t) => e.tasks?.[t.id]?.done).length, nr = REGISTRATION_CASES().filter((c) => e.registration?.[c.id]?.rating).length;
+          return h('tr.clickable', { onclick: () => showReader(e) },
+            h('td', h('b', e.readerName || e.reader), isTestReader(e) ? h('span.chip', 'TEST') : null), h('td.muted', e.reader),
+            h('td', h(`span.badge.${e.submitted && !e.partial ? 'final' : 'draft'}`, e.submitted && !e.partial ? T('abgeschlossen', 'final') : T('läuft', 'in progress'))),
+            h('td', `${nt}/${TASKS().length}`), h('td', `${nr}/${REGISTRATION_CASES().length}`), h('td', fmtNum(susScore(e.sus) ?? NaN, 1)), h('td', e.overall?.global || '–'), h('td', fmtDateTime(e.saved || e.submitted)),
+            h('td.actions', h('button', { title: T('Alle Einträge dieses Raters löschen', 'Delete all records of this rater'), onclick: (ev) => { ev.stopPropagation(); deleteReader(e.reader); } }, T('Löschen', 'Delete')))); }))),
+      everyone.length ? null : h('p.muted', T('Noch keine Bewertungen geladen.', 'No evaluations loaded yet.')),
+      h('label.pill', h('input', { type: 'checkbox', checked: includeTest, onchange: (ev) => { includeTest = ev.target.checked; renderResults(); } }), T('Test-Rater in die Auswertung oben einbeziehen', 'Include test raters in the summary above')),
       h('div.row', h('button', { disabled: !list.length, onclick: () => download('vibepacs-results.csv', csv(list), 'text/csv') }, 'CSV'),
-        h('button', { disabled: !list.length, onclick: () => download('vibepacs-results.json', JSON.stringify(list, null, 1)) }, T('JSON (für das Paper)', 'JSON (for the paper)'))));
+        h('button', { disabled: !list.length, onclick: () => download('vibepacs-results.json', JSON.stringify(list, null, 1)) }, T('JSON (für das Paper)', 'JSON (for the paper)')))].filter(Boolean));
   }
 
   const auditLog = getAudit().slice(-200).reverse();

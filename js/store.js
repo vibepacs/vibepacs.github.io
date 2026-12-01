@@ -33,6 +33,9 @@ export async function pushRemote(kind, data) {
   return true;
 }
 
+/** Deletes one stored record (admin). */
+export async function deleteRemote(key) { await api('/admin/results', { method: 'PUT', body: JSON.stringify({ remove: key }) }); }
+
 /** Reads every stored record (admin evaluation). */
 export async function fetchAllRemote() {
   return (await api('/admin/results')).rows;
@@ -124,7 +127,7 @@ export const saveEvaluation = (e) => write(ns('evaluation'), e);
 
 function evaluationRecord(e, partial) {
   const u = currentUser();
-  return { ...e, schema: 'vibepacs-evaluation/2', reader: u.id, partial, saved: new Date().toISOString(),
+  return { ...e, schema: 'vibepacs-evaluation/2', reader: u.id, readerName: u.name, test: !!u.test, partial, saved: new Date().toISOString(),
     usage: getUsage(), timings: getTimings(), autoRegistration: getRegistrations(), audit: getAudit().slice(-400),
     client: { ua: navigator.userAgent, screen: `${screen.width}x${screen.height}`, dpr: devicePixelRatio, lang: navigator.language } };
 }

@@ -6,6 +6,7 @@ import { currentUser, logout, isDemoUser } from '../auth.js';
 import { getActiveDemoList, countViews } from '../store.js';
 import { manageDialog, addToActiveList } from './demolist.js';
 import { showGuide, showGuideOnce } from './guide.js';
+import { pathPanel } from './path.js';
 import { TASKS } from '../protocol.js';
 import { getSite, loc } from '../site.js';
 
@@ -175,6 +176,10 @@ export function worklistScreen(root, nav, rerender) {
       h('button', { onclick: () => { setLang(getLang() === 'de' ? 'en' : 'de'); rerender(); } }, getLang() === 'de' ? 'EN' : 'DE'),
       h('span.user', `${user.name}`, h('small', remoteConfigured() ? T('zentrale Ergebnisablage', 'central result store') : T('lokaler Modus', 'local mode'))),
       h('button', { onclick: () => { audit('logout'); logout(); nav('#/login'); } }, T('Abmelden', 'Sign out'))),
+    isDemoUser() ? null : pathPanel({
+      openPatient: (id) => { const st = allStudies().filter((s) => s.patient.id === id).sort((a, b) => b.date.localeCompare(a.date))[0]; if (st) open(st); },
+      openDemoLists: () => manageDialog(nav, updateDemoBtn),
+      openFinal: () => nav('#/evaluation') }),
     h('div.filters', search,
       h('select', { onchange: (e) => { f.modality = e.target.value; fill(); } }, h('option', { value: '' }, T('Alle Modalitäten', 'All modalities')), modalities.map((m) => h('option', m))),
       h('select', { onchange: (e) => { f.status = e.target.value; fill(); } }, h('option', { value: '' }, T('Alle Status', 'All statuses')), Object.entries(statusLabel).map(([k, v]) => h('option', { value: k }, v))),

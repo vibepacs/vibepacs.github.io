@@ -5,21 +5,24 @@ import { getSite, loc } from '../site.js';
 
 export function loginScreen(root, nav, rerender) {
   const err = h('div.error');
-  const user = h('input', { type: 'text', autocomplete: 'username', placeholder: T('Rater-Kennung', 'Rater ID'), required: true, autocapitalize: 'none' });
+  let chosen = null;
+  const names = h('div.name-list');
   const pass = h('input', { type: 'password', autocomplete: 'current-password', placeholder: T('Passwort', 'Password'), required: true });
   const submit = h('button.primary.big', { type: 'submit' }, T('Anmelden', 'Sign in'));
+  const fail = () => { const w = lockedSeconds(); err.textContent = w ? T(`Zu viele Fehlversuche. Bitte ${w} s warten.`, `Too many failed attempts. Please wait ${w} s.`) : T('Passwort falsch.', 'Wrong password.'); pass.value = ''; pass.focus(); };
   const form = h('form.login-card', { onsubmit: async (e) => {
     e.preventDefault();
+    if (!chosen) { err.textContent = T('Bitte zuerst Ihren Namen auswählen.', 'Please choose your name first.'); return; }
     submit.disabled = true; err.textContent = '';
-    const s = await login(user.value, pass.value);
+    const s = await login(chosen, pass.value);
     submit.disabled = false;
-    if (!s) { const w = lockedSeconds(); err.textContent = w ? T(`Zu viele Fehlversuche. Bitte ${w} s warten.`, `Too many failed attempts. Please wait ${w} s.`) : T('Kennung oder Passwort falsch.', 'Wrong user ID or password.'); pass.value = ''; pass.focus(); return; }
+    if (!s) { fail(); return; }
     audit('login');
     nav('#/worklist');
   } },
     h('div.logo', h('span.logo-mark', '◧'), h('div', h('h1', getSite().product), getSite().institution ? h('p.inst', getSite().institution, loc(getSite().department) ? [h('br'), loc(getSite().department)] : null) : null, h('p', T('Vollständig KI-generiertes, browserbasiertes PACS – Machbarkeitsstudie', 'Entirely AI-generated, browser-based PACS – feasibility study')))),
-    h('div.login-label', T('Anmeldung für Rater', 'Rater sign-in')),
-    user, pass, err, submit,
+    h('div.login-label', T('Anmeldung für Rater – bitte Namen wählen', 'Rater sign-in – please choose your name')),
+    names, pass, err, submit,
     getSite().demoLogin ? h('div.demo-box',
       h('div.or', T('oder', 'or')),
       h('button.big.demo-btn', { type: 'button', onclick: async (e) => {
@@ -35,7 +38,17 @@ export function loginScreen(root, nav, rerender) {
     h('p.muted.small', T('Forschungsprototyp mit öffentlich verfügbaren, anonymisierten Bilddaten. Kein Medizinprodukt – nicht für die klinische Diagnostik. Bitte keine Patientendaten hochladen.', 'Research prototype with publicly available, de-identified image data. Not a medical device – not for clinical use. Do not upload patient data.')),
     h('button.link', { type: 'button', onclick: () => { setLang(getLang() === 'de' ? 'en' : 'de'); rerender(); } }, getLang() === 'de' ? 'English' : 'Deutsch'));
   root.append(h('div.login', form));
-  loadConfig().then((c) => { if (!c.users?.length) err.textContent = T('Keine Zugangsdatei (config/access.json) gefunden.', 'No access file (config/access.json) found.'); });
-  setTimeout(() => user.focus(), 30);
+  loadConfig().then((c) => {
+    if (!c.users?.length) { err.textContent = T('Keine Zugangsdatei (config/access.json) gefunden.', 'No access file (config/access.json) found.'); return; }
+    const demo = getSite().demoLogin?.user;
+    const list = c.users.filter((u) => u.id !== demo);
+    const order = (u) => (u.role === 'admin' ? 2 : u.test ? 1 : 0);
+    list.sort((x, y) => order(x) - order(y));
+    names.replaceChildren(...list.map((u) => h(`button.name${u.test ? '.test' : ''}${u.role === 'admin' ? '.admin' : ''}`, { type: 'button', onclick: (e) => {
+      chosen = u.id; err.textContent = '';
+      names.querySelectorAll('.name').forEach((x) => x.classList.toggle('on', x === e.currentTarget));
+      pass.focus();
+    } }, u.name)));
+  });
   return () => {};
 }

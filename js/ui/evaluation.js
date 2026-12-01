@@ -75,18 +75,23 @@ export function taskDebrief(ids, title, done) {
   const close = modal(title, [...tasks.map((t) => taskCard(t, ev, true)), h('div.row', h('button.primary', { onclick: finish }, T('Speichern und weiter', 'Save and continue')))], { wide: true, onClose: finish, cls: 'eval' });
 }
 
-/** Compact checklist for the viewer side panel. */
-export function taskPanel(nav) {
+/** Checklist for the viewer side panel: the tasks of the open patient first. */
+export function taskPanel(nav, study) {
   const ev = getEvaluation();
-  const tasks = TASKS();
-  const done = () => tasks.filter((t) => ev.tasks[t.id]?.done && ev.tasks[t.id]?.rating).length;
+  const tasks = TASKS(), pid = study?.patient.id;
+  const mine = tasks.filter((t) => t.cases?.includes(pid)), others = tasks.filter((t) => !t.cases?.includes(pid));
+  const myReg = REGISTRATION_CASES().filter((c) => c.id === pid), otherReg = REGISTRATION_CASES().filter((c) => c.id !== pid);
+  const done = () => tasks.filter((t) => taskDone(ev, t)).length;
   const counter = h('span.muted', '');
   const box = h('div.tasks.eval', { onchange: () => { counter.textContent = `${done()}/${tasks.length}`; } },
     h('div.report-head', h('h3', T('Testaufgaben', 'Test tasks')), counter),
-    h('p.muted', T('Bitte bearbeiten Sie die Aufgaben und bewerten Sie jede direkt. Der Abschlussfragebogen folgt unter „Bewertung“.', 'Please work through the tasks and rate each one directly. The final questionnaire follows under "Evaluation".')),
-    tasks.map((t) => taskCard(t, ev, true)),
-    REGISTRATION_CASES().map((c) => registrationCard(c, ev, 'c')),
-    h('button.primary', { onclick: () => nav('#/evaluation') }, T('Weiter zum Abschlussfragebogen', 'Continue to final questionnaire')));
+    h('p.muted', T('Bearbeiten Sie die Aufgaben dieses Patienten und schließen Sie dann den Fall („‹ Worklist“) – dabei werden die Bewertungen abgefragt. Sie können sie auch gleich hier eintragen.', 'Work through the tasks of this patient, then close the case ("‹ Worklist") – the ratings are asked then. You may also enter them right here.')),
+    h('h3', `${T('Für diesen Patienten', 'For this patient')}${study ? ` (${study.patient.name})` : ''}`),
+    mine.length || myReg.length ? null : h('p.muted', T('Für diesen Patienten gibt es keine Aufgabe.', 'There is no task for this patient.')),
+    myReg.map((c) => registrationCard(c, ev, 'c')), mine.map((t) => taskCard(t, ev, true)),
+    h('details.other-tasks', h('summary', `${T('Übrige Aufgaben (andere Patienten)', 'Other tasks (other patients)')} – ${others.length + otherReg.length}`),
+      others.map((t) => taskCard(t, ev, true)), otherReg.map((c) => registrationCard(c, ev, 'c'))),
+    h('button.primary', { onclick: () => nav('#/evaluation') }, T('Zum Abschlussfragebogen', 'Go to the final questionnaire')));
   counter.textContent = `${done()}/${tasks.length}`;
   return box;
 }

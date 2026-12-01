@@ -4,60 +4,78 @@
  "endpoint": "https://vibepacs-log.cathsim.workers.dev",
  "users": [
   {
+   "id": "iuga",
+   "name": "Iza Iuga",
+   "role": "reader",
+   "salt": "08M0pNRltyoYUjywNPSAGw==",
+   "iv": "RfpvAeMO+VfhtDca",
+   "ct": "CWcncJR5aespr5DZ1WcwcTto93XzVtyHuZuzVz6n/Q2m1IMCiSqlZwsWBecp/y9hspkGofAItRGsrR4dIfpM4PcQ5dCsmzd73OCLfB+WNFKSxw/Gi+mnWTPLnRc="
+  },
+  {
+   "id": "beste",
+   "name": "Nedim Beste",
+   "role": "reader",
+   "salt": "CPyZnnurh7PYZ8jQe7qxcg==",
+   "iv": "hHL0hPzhMkM7EoCx",
+   "ct": "fxDX/Xqd1fsfAzXHTQEJ4zshCFAVERP934x/eJ1elwUwVzdSYE2znTWZthy1wFXOpJS1dSDxC364iQYY9fLOC807pb08M/qrlQY+pYusmG0JfHg092IlkA28FsE="
+  },
+  {
+   "id": "zopfs",
+   "name": "David Zopfs",
+   "role": "reader",
+   "salt": "siWm67xiEh2RJozxnIORVA==",
+   "iv": "UncXN+PdQ45H9ZwS",
+   "ct": "U63FUuSHRTo/Zzo51Qv0weYIwsp2imPALgxKAFtg6ctHouunqkd1h3D6VaBNlsvMAzuZxiD34PN6OIoVOVJ+0Ju6nJmrMYZyL937VVEInuuDrJTPL4HRTg4gbDo="
+  },
+  {
+   "id": "maintz",
+   "name": "David Maintz",
+   "role": "reader",
+   "salt": "ZyIJrcaF1iRw0ODyRpcYdQ==",
+   "iv": "TQJpqfBu2h7z2R1z",
+   "ct": "AxVQIwCgB3gq4KDSyHXZjZz2MowDgCLaTwdlFAVwYJQt93maK1C1EsLxfd/T41xTdu6ClSkyOxiBD/rOTygyXaHPAJuhcwFjSWpuyh/5woMXbbQ+vc4SRaglbAs="
+  },
+  {
+   "id": "gertz",
+   "name": "Roman Gertz",
+   "role": "reader",
+   "salt": "livfM3Ih8qmOIMe2qX30VA==",
+   "iv": "8f+CUk27ixaIxOP3",
+   "ct": "EH4psGTj1RsTiMWU8pOpULKElvmhhq1FaZe2AwxXELRy307+2fi1GZA8KBf1Y8LuoQSgd9xHTdxKAdr3J2VWUGdS6acRHWq3NjhL5y2BsZicUVxG8D95RbkFKfc="
+  },
+  {
+   "id": "test1",
+   "name": "Test-Rater 1",
+   "role": "reader",
+   "test": true,
+   "salt": "EovSCLOeUHsH/uLzXEXZZA==",
+   "iv": "v2hV5Jk6wZVG7buS",
+   "ct": "9iJPBaWmpk8oz/UGv3IMWAaeSD+T1Lu8sWQe31IJri56EAgvLHeVXOitnzlWvEo12nbL58kYjdfnUdN8jLUH+XSyak9OmpjRipW2Jy4ERf+tuKw9Z3WLUcmpoMI="
+  },
+  {
+   "id": "test2",
+   "name": "Test-Rater 2",
+   "role": "reader",
+   "test": true,
+   "salt": "vhRSKbIWUK2WA+izpvAAhw==",
+   "iv": "C0xBFwij2DbKX4Kn",
+   "ct": "yU08icWfiS68Qt5EuaxkAHDxKq3S5oPfrKjoJSw5POYB2nVUpgoihYdRQFZ7Eo0iQiNKUirVYibqvntIrx055h8m7O0xOy26PnXS3vpClqZ+qT/nE+AYOFB60R8="
+  },
+  {
    "id": "admin",
-   "name": "Studienleitung",
+   "name": "Studienleitung (Admin)",
    "role": "admin",
-   "salt": "Yb7/+Xu/OWh9WRl3aO15qA==",
-   "iv": "gcKeBNqhrpa6ZiE3",
-   "ct": "AOzH0G7jpusabJjlxZNIjnhoS7EM7/GR5ChbTJVSmdVV4lkowecqQkSNPb7WV/uJeNCYw2P/rdKjfRfzW7yIRXAuuduI2dpy0wbRenTQNRP7ZjgONsYsChQde8A="
-  },
-  {
-   "id": "rater1",
-   "name": "Rater 1",
-   "role": "reader",
-   "salt": "zfk0Z16WLVEB9x7jgTVDkQ==",
-   "iv": "pAFbAhsrUh284eL2",
-   "ct": "RVNfaeMhZwlEUjZpP/1Km/1wYD6QuZHisTa20kjSAYXy2cUxeXtPzAuFDn9fg2TSvGkm88pMKFbZkk/bFHitj2eO6aeqJtolbcV900gASTiDnIfghRQjgD7jiBo="
-  },
-  {
-   "id": "rater2",
-   "name": "Rater 2",
-   "role": "reader",
-   "salt": "XQdSiitP9JMsDOF6mSMUpA==",
-   "iv": "ejQ9fDlflIpTj+ul",
-   "ct": "7MdFG9YegQFHIGNfNUD4DJkiK+rqIF4zeuqhj+7T8RhiRYGnJ152p+MC+xjWH/Ki11djOIFdy36l4J0paV+WAMI9WoaUjxpVTtGUgaicGCl0u8C2s9Et9MMBfBU="
-  },
-  {
-   "id": "rater3",
-   "name": "Rater 3",
-   "role": "reader",
-   "salt": "t8QpEbyd0uUOFQCYD1/rgw==",
-   "iv": "PuIlekZqgiEUwFLb",
-   "ct": "isoI8EBuCqumrgSI83BuIuVd2kpEK/SF/61TcXiJ57SeZ0/n7P1EHk1AcUhy4r+nY3DHSK57fdc8C2T4MgyxXJLZdhuNWskVW1ZVaYBfQpuKABys/wDSSCVFVGo="
-  },
-  {
-   "id": "rater4",
-   "name": "Rater 4",
-   "role": "reader",
-   "salt": "FNAWTh0MmqMNN3UOqvOlwQ==",
-   "iv": "4IVO+MmkcnrXcI2B",
-   "ct": "3tKE/XQB4rEtJJgv+yzfx052YjW/sxsE/Jcgi0U7/9euO1gARg9/sszeFAewMpSw4r0N3nUtqGd7S+lvKyJkw3AzWpIOSKNUMFmHgpxGd37bGIe5QkSlFEHmaTU="
-  },
-  {
-   "id": "rater5",
-   "name": "Rater 5",
-   "role": "reader",
-   "salt": "vJ+9ogG0RozaDTu/963+8w==",
-   "iv": "I1fBIqJL9GYcchFE",
-   "ct": "JnYmDcPp/SBOKdtc03WZ/FxwsGorBjUA+qL9hg4rW9fj2sm2FJUkTJRQxJIZXoKqROgKeq+vOGoBG4qs3cwX6FpnqLg5w7/HaUNbjGfWQbGMQwVqn9F+oMfTqv4="
+   "salt": "Zs6SThu7MlkV2yNMFCADWA==",
+   "iv": "Yc0U7SxsekfOB2OC",
+   "ct": "+K2Cf7bZsP/nnDu6PbOOYZK61Z8B4mkeNXhxUZVCnnyDjbUmdsjfZjNwbPdAGtiPMbLHE6dCtPqKIoYiOq2uu0P9wTNDlzkuA0ffpUV6Qb/eK0CFJouKa/CVnXc="
   },
   {
    "id": "demo",
    "name": "Demo (public)",
    "role": "reader",
-   "salt": "6sokCPHC/A9ff9L1Thh4Eg==",
-   "iv": "LfuAZTvwvOw2mpaI",
-   "ct": "izYs+NcZGkI8b0RdZW8tQqCgcnA17w0J6HliuBw3"
+   "salt": "ZMjFjuGHbOMlmB3WzYW4QQ==",
+   "iv": "F9SghlwZaq+OpQAx",
+   "ct": "bH0GEYGv4ZpqWv0gqmUxS+rvJDy/jgu5FaCgqi6s"
   }
  ]
 }

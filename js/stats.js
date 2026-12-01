@@ -12,6 +12,8 @@ export function susOf(answers) {
   return sum * 2.5;
 }
 
+export const isTestReader = (e) => !!e?.test || /^test/i.test(e?.reader || '');
+
 /** Keeps the most recent record of every reader (partial uploads are superseded by later ones). */
 export function latestPerReader(records) {
   const by = new Map();
@@ -27,8 +29,8 @@ export function latestPerReader(records) {
  * tasks: [{id, label}], cases: [{id, label}], overall: [id, ...].
  * By default only finally submitted evaluations are analysed.
  */
-export function summarize(records, { tasks, cases, overall, includePartial = false }) {
-  const all = latestPerReader(records);
+export function summarize(records, { tasks, cases, overall, includePartial = false, includeTest = false }) {
+  const all = latestPerReader(records).filter((e) => includeTest || !isTestReader(e));
   const list = includePartial ? all : all.filter((e) => e.submitted && !e.partial);
   const n = list.length;
   const sus = list.map((e) => susOf(e.sus)).filter((v) => v !== null);

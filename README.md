@@ -51,7 +51,10 @@ node tools/make-access.mjs --endpoint https://vibepacs-log.<account>.workers.dev
      admin:Name:admin reader01:"Reader 01" reader02:"Reader 02"
 ```
 
-Passwords are printed once and never stored. Without a deployed worker the app falls back to
+A fifth field `test` marks a test rater whose results are stored but excluded from the analysis.
+The sign-in page lists the account names; the rater picks a name and enters the password, which
+is compared without regard to case, spaces, hyphens and umlaut spelling. Passwords are printed
+once and never stored. Without a deployed worker the app falls back to
 local mode: the evaluation is kept in the browser, queued for upload and offered as a JSON file.
 
 ## Adapting it to a department

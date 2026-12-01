@@ -32,6 +32,23 @@ export const REGISTRATION_SCALE = () => [
   ['failed', T('Nicht registriert / nicht beurteilbar', 'Not registered / not assessable')],
 ];
 
+/**
+ * The order in which a rater works through the study: one step per patient that has tasks or a
+ * registration question, then the demonstration list, then the final questionnaire.
+ * `patients` = [{ id, no, name }] from the archive.
+ */
+export function ratingSteps(patients) {
+  const tasks = TASKS(), regs = REGISTRATION_CASES().map((c) => c.id);
+  const steps = [];
+  for (const p of [...patients].sort((a, b) => a.no - b.no)) {
+    const t = tasks.filter((x) => x.cases?.includes(p.id)), reg = regs.includes(p.id);
+    if (t.length || reg) steps.push({ kind: 'patient', id: p.id, label: p.name, tasks: t, reg });
+  }
+  steps.push({ kind: 'demo', id: 'demolist', label: T('Demo-Liste', 'Demo list'), tasks: tasks.filter((x) => x.id === 'demolist'), reg: false });
+  steps.push({ kind: 'final', id: 'final', label: T('Abschlussbogen', 'Final questionnaire'), tasks: [], reg: false });
+  return steps;
+}
+
 export const COMPLETION = () => [
   ['yes', T('Ohne Probleme gelöst', 'Completed without problems')],
   ['partly', T('Mit Schwierigkeiten gelöst', 'Completed with difficulty')],

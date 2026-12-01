@@ -208,3 +208,17 @@ td.actions { white-space: nowrap; } td.actions button + button { margin-left: 6p
 .list-picks { display: flex; flex-direction: column; gap: 6px; } .list-pick { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 9px 12px; text-align: left; white-space: normal; } .list-pick small { font-weight: 400; opacity: .85; }
 .guide-steps { align-items: center; } .guide-skip { background: transparent; }
 .lang-picks { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .lang-pick { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 18px 12px; font-size: 18px; } .lang-pick small { font-size: 12px; font-weight: 400; opacity: .85; }
+
+/* sign-in: choose your name */
+.name-list { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } .name { padding: 9px 8px; white-space: normal; } .name.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.name.test { border-style: dashed; } .name.admin { grid-column: 1 / -1; background: transparent; color: var(--muted); font-size: 12px; padding: 5px; }
+/* rating path */
+.path { background: var(--eval); color: var(--ev-ink); border-radius: 10px; padding: 12px 14px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 10px; }
+.path-head { display: flex; justify-content: space-between; align-items: baseline; } .path-head b { font-size: 15px; }
+.path-steps { display: flex; gap: 6px; flex-wrap: wrap; }
+.path-step { display: flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 16px; background: var(--ev-field); border-color: var(--ev-line); color: var(--ev-ink); font-size: 13px; }
+.path-step small { opacity: .75; } .path-no { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 10px; background: var(--ev-ink); color: var(--eval); font-size: 11px; font-weight: 700; }
+.path-step.done { opacity: .6; } .path-step.next { background: var(--ev-ink); color: var(--eval); border-color: var(--ev-ink); font-weight: 600; } .path-step.next .path-no { background: var(--eval); color: var(--ev-ink); }
+.path-next { display: flex; gap: 16px; align-items: center; justify-content: space-between; background: rgba(255, 255, 255, .35); border-radius: 8px; padding: 10px 12px; } .path-next p { margin: 2px 0 0; font-size: 13px; color: var(--ev-soft); } .path p.small { margin: 0; color: var(--ev-soft); }
+.other-tasks { margin: 10px 0; } .other-tasks summary { cursor: pointer; color: var(--ev-ink); font-weight: 600; padding: 6px 0; }
+tr.clickable { cursor: pointer; }

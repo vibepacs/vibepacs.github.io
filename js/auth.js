@@ -7,18 +7,26 @@ const b64 = (u8) => btoa(String.fromCharCode(...u8));
 const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 export const KDF_ITERATIONS = 310000;
 
+/**
+ * Passwords are compared in a forgiving form: case, spaces, hyphens and the spelling of German
+ * umlauts do not matter ("VibePACS Köln 2026" = "vibepacs-koeln-2026").
+ */
+export function normalizePassword(password) {
+  return password.normalize('NFKC').toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[\s\-_.]+/g, '');
+}
+
 async function deriveKey(password, salt, iterations) {
-  const base = await crypto.subtle.importKey('raw', enc.encode(password.normalize('NFKC')), 'PBKDF2', false, ['deriveKey']);
+  const base = await crypto.subtle.importKey('raw', enc.encode(normalizePassword(password)), 'PBKDF2', false, ['deriveKey']);
   return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations }, base,
     { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
 }
 
 /** Creates the encrypted account record stored in access.json. */
-export async function sealAccount({ id, name, role }, password, payload, iterations = KDF_ITERATIONS) {
+export async function sealAccount({ id, name, role, test }, password, payload, iterations = KDF_ITERATIONS) {
   const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
   const key = await deriveKey(password, salt, iterations);
   const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: enc.encode(id) }, key, enc.encode(JSON.stringify(payload)));
-  return { id, name, role, salt: b64(salt), iv: b64(iv), ct: b64(new Uint8Array(ct)) };
+  return { id, name, role, ...(test ? { test: true } : {}), salt: b64(salt), iv: b64(iv), ct: b64(new Uint8Array(ct)) };
 }
 
 export async function openAccount(account, password, iterations = KDF_ITERATIONS) {
@@ -73,7 +81,7 @@ export async function login(userId, password) {
   const payload = await openAccount(account || dummy, password, cfg.iterations || KDF_ITERATIONS);
   if (!account || !payload) { noteFailure(); return null; }
   try { localStorage.removeItem(lockKey); } catch { /* ignore */ }
-  session = { id: account.id, name: account.name, role: account.role, token: payload.token || null,
+  session = { id: account.id, name: account.name, role: account.role, test: !!account.test, token: payload.token || null,
     endpoint: cfg.endpoint || null, loginAt: new Date().toISOString() };
   try { sessionStorage.setItem('vp.session', JSON.stringify(session)); } catch { /* ignore */ }
   return session;
