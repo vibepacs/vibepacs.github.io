@@ -109,7 +109,7 @@ export function worklistScreen(root, nav, rerender) {
   const head = h('tr', cols.map(([id, label]) => h('th', { onclick: () => { if (f.sort === id) f.dir = -f.dir; else { f.sort = id; f.dir = 1; } setPref('wlSort3', f.sort); setPref('wlDir3', f.dir); renderHead(); fill(); } }, label, h('span.sort', ''))), h('th', ''));
   function renderHead() { [...head.children].forEach((th, i) => { const x = th.querySelector('.sort'); if (x) x.textContent = cols[i]?.[0] === f.sort ? (f.dir > 0 ? ' ▲' : ' ▼') : ''; }); }
 
-  const demoBtn = h('button', { onclick: () => manageDialog(nav, updateDemoBtn) });
+  const demoBtn = h('button', { onclick: () => manageDialog(nav, updateDemoBtn, () => rerender()) });
   function updateDemoBtn() { const l = getActiveDemoList(); demoBtn.textContent = l ? `${T('Demo-Liste', 'Demo list')}: ${l.name} (${l.cases.length} ${T('Pat.', 'pat.')}, ${countViews(l)} ${T('Ansichten', 'views')})` : T('Demo-Listen', 'Demo lists'); }
   updateDemoBtn();
 
@@ -178,7 +178,7 @@ export function worklistScreen(root, nav, rerender) {
       h('button', { onclick: () => { audit('logout'); logout(); nav('#/login'); } }, T('Abmelden', 'Sign out'))),
     isDemoUser() ? null : pathPanel({
       openPatient: (id) => { const st = allStudies().filter((s) => s.patient.id === id).sort((a, b) => b.date.localeCompare(a.date))[0]; if (st) open(st); },
-      openDemoLists: () => manageDialog(nav, updateDemoBtn),
+      openDemoLists: () => manageDialog(nav, updateDemoBtn, rerender),
       openFinal: () => nav('#/evaluation') }),
     h('div.filters', search,
       h('select', { onchange: (e) => { f.modality = e.target.value; fill(); } }, h('option', { value: '' }, T('Alle Modalitäten', 'All modalities')), modalities.map((m) => h('option', m))),

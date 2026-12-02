@@ -30,8 +30,10 @@ function registrationCard(c, ev, suffix) {
   const card = h(`div.task${cur.rating ? '.done' : ''}`,
     h('div.task-title', h('b', T('Registrierung der Voruntersuchung – ', 'Registration of the prior study – ') + c.label)),
     h('p', T('Nach Klick auf „Vergleich“: Zeigen beide Fenster beim synchronen Blättern die gleiche anatomische Höhe?', 'After clicking "Compare": do both viewports show the same anatomical level while scrolling synchronously?')),
-    h('div.task-label', T('Bitte die zutreffende Aussage wählen (hier bewusst keine Notenskala 1–5):', 'Please choose the statement that applies (deliberately no 1–5 scale here):')),
+    h('div.task-label', T('Bitte die zutreffende Aussage wählen:', 'Please choose the statement that applies:')),
     h('div.task-row', REGISTRATION_SCALE().map(([val, label]) => h('label.pill', h('input', { type: 'radio', name: `reg-${c.id}-${suffix}`, checked: cur.rating === val, onchange: () => set('rating', val) }), label))),
+    h('div.task-label', T('Im Vergleich zu meinem klinischen PACS:', 'Compared with my clinical PACS:')),
+    scale(`regc-${c.id}-${suffix}`, COMPARISON_SCALE(), cur.compare, (v) => set('compare', v)),
     h('input.task-comment', { type: 'text', placeholder: T('Kommentar (optional)', 'Comment (optional)'), value: cur.comment || '', oninput: (x) => set('comment', x.target.value) }));
   return card;
 }

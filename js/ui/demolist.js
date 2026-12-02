@@ -6,6 +6,7 @@ import { findStudy, allStudies, stackOf } from '../archive.js';
 import { thumbnail } from '../viewer/render.js';
 import { getDemoLists, saveDemoLists, getActiveDemoList, addToDemoList, countViews, setPref, countUse, audit } from '../store.js';
 import { taskDebrief } from './evaluation.js';
+import { isDemoUser } from '../auth.js';
 
 function createList(name) {
   const lists = getDemoLists();
@@ -75,7 +76,7 @@ function flatten(list) {
 export const sessionUrl = (list, n) => { const f = flatten(list)[n]; return `#/viewer/${encodeURIComponent(f.v.studyUid)}?demo=${encodeURIComponent(list.id)}&i=${n}`; };
 
 /** Dialog to arrange, annotate and start a list. */
-export function manageDialog(nav, onChange) {
+export function manageDialog(nav, onChange, onRated) {
   const body = h('div.demo-manage');
   let close = () => {};
   const render = () => {
@@ -87,8 +88,23 @@ export function manageDialog(nav, onChange) {
       h('button.icon', { title: T('Nach oben', 'Move up'), disabled: i === 0, onclick: () => move(arr, i, -1) }, '↑'),
       h('button.icon', { title: T('Nach unten', 'Move down'), disabled: i === arr.length - 1, onclick: () => move(arr, i, 1) }, '↓'),
       h('button.icon', { title: T('Entfernen', 'Remove'), onclick: () => { arr.splice(i, 1); save(); render(); } }, '✕')];
+    // Add a patient right here (newest study), so that the list can be built without leaving the dialog.
+    const patients = [...new Map(allStudies().filter((s) => s.caseNo).sort((a, b) => a.caseNo - b.caseNo || b.date.localeCompare(a.date)).map((s) => [s.patient.id, s]).reverse()).values()].sort((a, b) => a.caseNo - b.caseNo);
+    const addPatient = h('select', { onchange: (e) => { const st = findStudy(e.target.value); if (!st) return; const l = list || createList(T('Meine Demonstrationsliste', 'My demonstration list')); addToDemoList(l.id, st.patient.id, { studyUid: st.uid }); countUse('demolist.add'); onChange?.(); render(); } },
+      h('option', { value: '' }, '+ ' + T('Patient hinzufügen …', 'Add patient …')), patients.map((s) => h('option', { value: s.uid }, `${s.patient.name} – ${s.modalities.join('/')} ${s.description || ''}`.slice(0, 70))));
+    const start = () => { countUse('demolist.start'); audit('demolist.start', { list: list.name, patients: list.cases.length, views: countViews(list) }); close(); nav(sessionUrl(list, 0)); };
+    const startBtn = h('button.primary.big.start-session', { disabled: !(list && flatten(list).length), onclick: start }, '▶ ' + T('Sitzung starten', 'Start session'));
+    const rate = () => { close(); taskDebrief(['demolist'], T('Bewertung: Demonstrationsliste', 'Evaluation: demonstration list'), () => onRated?.()); };
     body.replaceChildren(...[
+      isDemoUser() ? null : h('div.eval.demo-howto',
+        h('b', T('Bewertungsschritt „Demo-Liste“ – so geht es:', 'Rating step "Demo list" – how it works:')),
+        h('ol', h('li', T('Unten mit „Patient hinzufügen …“ zwei Patienten in die Liste legen (eine Liste wird automatisch angelegt).', 'Use "Add patient …" below to put two patients into the list (a list is created automatically).')),
+          h('li', T('Optional: im Viewer mit dem Lesezeichen-Knopf (Taste D) eine bestimmte Ansicht als Snapshot hinzufügen; Fälle mit den Pfeilen ordnen.', 'Optional: in the viewer add a specific view as a snapshot with the bookmark button (key D); arrange cases with the arrows.')),
+          h('li', T('„Sitzung starten“, mit „Weiter“ durch die Fälle gehen, „Sitzung beenden“ – dann erscheint die Bewertung.', '"Start session", step through the cases with "Next", then "End session" – the rating appears.'))),
+        h('div.row', h('button', { onclick: rate }, T('Diesen Schritt jetzt bewerten', 'Rate this step now')))),
       h('div.row', h('select', { onchange: (e) => { setPref('demoList', e.target.value); onChange?.(); render(); } }, lists.map((l) => h('option', { value: l.id, selected: l === list }, `${l.name} (${l.cases.length} ${T('Patienten', 'patients')}, ${countViews(l)} ${T('Ansichten', 'views')})`))),
+        addPatient,
+        startBtn,
         h('button', { onclick: () => { if (askNewList()) { onChange?.(); render(); } } }, T('Neue Liste', 'New list')),
         list ? h('button', { onclick: () => { const n = window.prompt(T('Neuer Name:', 'New name:'), list.name); if (n && n.trim()) { list.name = n.trim().slice(0, 60); save(); render(); } } }, T('Umbenennen', 'Rename')) : null,
         list ? h('button', { onclick: () => { if (window.confirm(T('Liste löschen?', 'Delete this list?'))) { lists.splice(lists.indexOf(list), 1); save(); render(); } } }, T('Löschen', 'Delete')) : null),
@@ -101,10 +117,6 @@ export function manageDialog(nav, onChange) {
         c.views.map((v, vi) => h('div.demo-view', viewThumb(v), h('div.grow', h('span', viewText(v)),
           h('input', { type: 'text', placeholder: T('Notiz zu dieser Ansicht', 'Note for this view'), value: v.note || '', onchange: (e) => { v.note = e.target.value.slice(0, 200); save(); } })),
           ...arrows(c.views, vi)))))) : null,
-      list && flatten(list).length ? h('div.row', h('button.primary.big', { onclick: () => {
-        countUse('demolist.start'); audit('demolist.start', { list: list.name, patients: list.cases.length, views: countViews(list) });
-        close(); nav(sessionUrl(list, 0));
-      } }, T('Sitzung starten', 'Start session'))) : null,
     ].filter(Boolean));
   };
   render();

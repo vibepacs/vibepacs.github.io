@@ -35,7 +35,7 @@ export function viewerScreen(root, studyUid, params, nav) {
   if (!study) { root.append(h('div.center', T('Untersuchung nicht gefunden.', 'Study not found.'))); return () => {}; }
   audit('study.open', { studyUid });
   const priors = priorsOf(study);
-  const state = { tool: 'scroll', layout: [1, 1], active: 0, sync: false, refLines: true, cursor: null, mpr: null,
+  const state = { tool: 'scroll', layout: [1, 1], active: 0, sync: false, refLines: false, cursor: null, mpr: null,
     cine: null, fps: 12, maximized: null, smoothing: getPrefs().smoothing !== false };
   let viewports = [];
   const grid = h('div.vp-grid');
