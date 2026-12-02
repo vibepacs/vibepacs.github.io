@@ -48,7 +48,8 @@ export function viewerScreen(root, studyUid, params, nav) {
     tool: () => state.tool,
     smoothing: () => state.smoothing,
     cursor3d: () => state.cursor,
-    referenceFrame: (vp) => (state.refLines && viewports[state.active] !== vp ? viewports[state.active]?.frame : null),
+    // Planes of all other viewports; the plane of the active viewport is emphasised.
+    referenceFrames: (vp) => (state.refLines && !state.mpr ? viewports.filter((o) => o !== vp && o.frame && o.set).map((o) => ({ frame: o.frame, active: o === viewports[state.active], label: o.set.series?.description || '' })) : []),
     onActivate: (vp) => setActive(viewports.indexOf(vp)),
     onScroll: (vp) => { if (vp === viewports[state.active]) onActiveScroll(vp); },
     onCursor3d: (P) => setCursor(P),

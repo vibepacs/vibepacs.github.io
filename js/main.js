@@ -42,7 +42,7 @@ setInterval(() => {
 }, 15000);
 
 window.addEventListener('hashchange', route);
-window.addEventListener('error', (e) => { if (e.message) toast(T('Fehler: ', 'Error: ') + e.message, 'error', 6000); });
+window.addEventListener('error', (e) => { if (e.message && !/ResizeObserver loop/.test(e.message)) toast(T('Fehler: ', 'Error: ') + e.message, 'error', 6000); });
 window.addEventListener('unhandledrejection', (e) => toast(T('Fehler: ', 'Error: ') + (e.reason?.message || e.reason), 'error', 6000));
 window.addEventListener('online', () => flushOutbox());
 

@@ -336,21 +336,33 @@ export class Viewport {
     this._line(ctx, [{ x: c.x, y: c.y + gap }, { x: c.x, y: hgt }], 'rgba(255,170,60,.8)', 1);
   }
 
-  /** Intersection of the reference (active) image plane with this image. */
+  /**
+   * Reference lines: where the image planes of the other viewports cut this image. The plane of
+   * the active viewport is drawn solid and bright, the others thin. Series that run (almost)
+   * parallel to this one have no meaningful cut line and are left out.
+   */
   _drawReference(ctx) {
-    const ref = this.hooks.referenceFrame?.(this);
+    const refs = this.hooks.referenceFrames?.(this) || [];
     const f = this.frame;
-    if (!ref || !f.iop || !ref.iop || ref === f) return;
-    const corners = [[0.5, 0.5], [ref.cols + 0.5, 0.5], [ref.cols + 0.5, ref.rows + 0.5], [0.5, ref.rows + 0.5]]
-      .map(([x, y]) => imageToWorld(ref, x, y)).map((P) => ({ P, q: worldToImage(f, P) }));
-    const pts = [];
-    for (let i = 0; i < 4; i++) {
-      const a = corners[i], b = corners[(i + 1) % 4];
-      if ((a.q.dist > 0) === (b.q.dist > 0)) continue;
-      const t = a.q.dist / (a.q.dist - b.q.dist);
-      pts.push(this.toCanvas({ x: a.q.x + t * (b.q.x - a.q.x), y: a.q.y + t * (b.q.y - a.q.y) }));
+    if (!f?.iop) return;
+    const nf = cross(f.iop.slice(0, 3), f.iop.slice(3, 6));
+    for (const { frame: ref, active, label } of refs) {
+      if (!ref?.iop || ref === f) continue;
+      if (Math.abs(dot(nf, cross(ref.iop.slice(0, 3), ref.iop.slice(3, 6)))) > 0.9) continue;
+      const corners = [[0.5, 0.5], [ref.cols + 0.5, 0.5], [ref.cols + 0.5, ref.rows + 0.5], [0.5, ref.rows + 0.5]]
+        .map(([x, y]) => imageToWorld(ref, x, y)).map((P) => ({ P, q: worldToImage(f, P) }));
+      const pts = [];
+      for (let i = 0; i < 4; i++) {
+        const a = corners[i], b = corners[(i + 1) % 4];
+        if ((a.q.dist > 0) === (b.q.dist > 0)) continue;
+        const t = a.q.dist / (a.q.dist - b.q.dist);
+        pts.push(this.toCanvas({ x: a.q.x + t * (b.q.x - a.q.x), y: a.q.y + t * (b.q.y - a.q.y) }));
+      }
+      if (pts.length !== 2) continue;
+      this._line(ctx, pts, 'rgba(0,0,0,.55)', active ? 4 : 2.5);
+      this._line(ctx, pts, active ? '#7dff8f' : 'rgba(125,255,143,.6)', active ? 2 : 1.2);
+      if (active && label) { const [l, r] = pts[0].x < pts[1].x ? pts : [pts[1], pts[0]]; this._text(ctx, label, l.x + 0.12 * (r.x - l.x), l.y + 0.12 * (r.y - l.y) - 8 * this._dpr, '#7dff8f', 'left', true); }
     }
-    if (pts.length === 2) this._line(ctx, pts, 'rgba(120,255,140,.85)', 1.2, [6 * this._dpr, 4 * this._dpr]);
   }
 
   _overlay() {
