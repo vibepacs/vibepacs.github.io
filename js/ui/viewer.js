@@ -51,6 +51,8 @@ export function viewerScreen(root, studyUid, params, nav) {
     // Planes of all other viewports; the plane of the active viewport is emphasised.
     referenceFrames: (vp) => (state.refLines && !state.mpr ? viewports.filter((o) => o !== vp && o.frame && o.set).map((o) => ({ frame: o.frame, active: o === viewports[state.active], label: o.set.series?.description || '' })) : []),
     onActivate: (vp) => setActive(viewports.indexOf(vp)),
+    // Synchronised viewports also share zoom and pan (same change applied to each).
+    onView: (vp, k, dx, dy) => { if (!state.sync || state.mpr) return; for (const o of viewports) { if (o === vp || !o.frame) continue; o.view.zoom = clamp(o.view.zoom * k, 0.1, 40); o.view.panX = o.view.panX * k + dx; o.view.panY = o.view.panY * k + dy; o.draw(); } },
     onScroll: (vp) => { if (vp === viewports[state.active]) onActiveScroll(vp); },
     onCursor3d: (P) => setCursor(P),
     onTilt: (vp, angle) => tilt(vp, angle),
@@ -446,7 +448,9 @@ export function viewerScreen(root, studyUid, params, nav) {
         btn(icon('rotate'), T('90° drehen', 'Rotate 90°'), () => { v.rot = (v.rot + 90) % 360; vp.draw(); countUse('rotate'); }, false, !f),
         btn(icon('flipH'), T('Horizontal spiegeln', 'Flip horizontally'), () => { v.flipH = !v.flipH; vp.draw(); countUse('flip'); }, v.flipH, !f),
         btn(icon('flipV'), T('Vertikal spiegeln', 'Flip vertically'), () => { v.flipV = !v.flipV; vp.draw(); countUse('flip'); }, v.flipV, !f),
-        btn(icon('reset'), T('Ansicht zurücksetzen (0)', 'Reset view (0)'), () => { vp.reset(); renderToolbar(); }, false, !f)),
+        btn(icon('reset'), T('Ansicht zurücksetzen (0)', 'Reset view (0)'), () => { (state.sync && !state.mpr ? viewports : [vp]).forEach((x) => x.frame && x.reset()); renderToolbar(); }, false, !f),
+        btn('⌫', T('Markierte Messung / Annotation löschen (Entf)', 'Delete selected measurement / annotation (Del)'), () => { if (!vp.deleteSelected()) toast(T('Erst eine Messung anklicken, dann löschen.', 'Click a measurement first, then delete.'), 'info'); }, false, !f),
+        btn('Aa', T('Bildtexte (Patientendaten) ein-/ausblenden', 'Show / hide image text (patient data)'), () => { state.hideText = !state.hideText; grid.classList.toggle('hide-ov', state.hideText); renderToolbar(); countUse('overlay'); }, !state.hideText)),
       h('div.tb-group', layout,
         btn('MPR', T('Multiplanare Rekonstruktion (M)', 'Multiplanar reformation (M)'), () => (state.mpr ? exitMpr() : enterMpr()), !!state.mpr, !f || (!state.mpr && vp.set.length < 5)), slab,
         state.mpr?.views ? btn(T('Gerade', 'Straighten'), T('Kippung zurücksetzen', 'Reset tilt'), resetTilt) : null,

@@ -7,9 +7,10 @@ import { currentUser, isDemoUser } from '../auth.js';
 import { TASKS, COMPLETION, COMPARISON_SCALE, SUS, AGREE_SCALE, OVERALL, PROFILE, susScore, REGISTRATION_CASES, REGISTRATION_SCALE } from '../protocol.js';
 
 function scale(name, labels, value, onChange) {
-  return h('div.scale', labels.map((l, i) => h('label', { title: l },
+  // The meaning of both ends is written next to the buttons; every button shows its meaning on hover.
+  return h('div.scale', h('small.end', labels[0]), labels.map((l, i) => h('label', { title: `${i + 1} = ${l}` },
     h('input', { type: 'radio', name, value: i + 1, checked: Number(value) === i + 1, onchange: () => onChange(i + 1) }), h('span', i + 1))),
-  h('small', `1 = ${labels[0]} … 5 = ${labels[4]}`));
+  h('small.end', labels[4]), h('small.mid', `3 = ${labels[2]}`), h('small.legend', `1 = ${labels[0]} · 3 = ${labels[2]} · 5 = ${labels[4]}`));
 }
 
 function taskCard(t, ev, compact) {
@@ -29,13 +30,22 @@ function registrationCard(c, ev, suffix) {
   const set = (k, v) => { cur[k] = v; cur.t = new Date().toISOString(); saveEvaluation(ev); card.classList.toggle('done', !!cur.rating); };
   const card = h(`div.task${cur.rating ? '.done' : ''}`,
     h('div.task-title', h('b', T('Registrierung der Voruntersuchung – ', 'Registration of the prior study – ') + c.label)),
-    h('p', T('Nach Klick auf „Vergleich“: Zeigen beide Fenster beim synchronen Blättern die gleiche anatomische Höhe?', 'After clicking "Compare": do both viewports show the same anatomical level while scrolling synchronously?')),
+    h('p', T('Knopf „Vergleich“ in der Werkzeugleiste: Links steht die aktuelle Untersuchung (Referenz), rechts die Voruntersuchung, die automatisch an die aktuelle angepasst wird. Zeigen beide Fenster beim synchronen Blättern die gleiche anatomische Höhe?', 'Button "Compare" in the toolbar: the current study is on the left (reference), the prior study on the right is matched to it automatically. Do both viewports show the same anatomical level while scrolling synchronously?')),
     h('div.task-label', T('Bitte die zutreffende Aussage wählen:', 'Please choose the statement that applies:')),
     h('div.task-row', REGISTRATION_SCALE().map(([val, label]) => h('label.pill', h('input', { type: 'radio', name: `reg-${c.id}-${suffix}`, checked: cur.rating === val, onchange: () => set('rating', val) }), label))),
     h('div.task-label', T('Im Vergleich zu meinem klinischen PACS:', 'Compared with my clinical PACS:')),
     scale(`regc-${c.id}-${suffix}`, COMPARISON_SCALE(), cur.compare, (v) => set('compare', v)),
     h('input.task-comment', { type: 'text', placeholder: T('Kommentar (optional)', 'Comment (optional)'), value: cur.comment || '', oninput: (x) => set('comment', x.target.value) }));
   return card;
+}
+
+/** Cards of one patient in working order; the registration question follows the comparison task. */
+function orderedCards(tasks, regs, ev, suffix) {
+  const out = tasks.map((t) => [t.id, taskCard(t, ev, true)]), r = regs.map((c) => registrationCard(c, ev, suffix));
+  const i = out.findIndex(([id]) => id === 'compare');
+  const cards = out.map(([, c]) => c);
+  cards.splice(i < 0 ? cards.length : i + 1, 0, ...r);
+  return cards;
 }
 
 const taskDone = (ev, t) => !!(ev.tasks[t.id]?.done && (ev.tasks[t.id]?.rating || ev.tasks[t.id]?.done === 'no'));
@@ -63,7 +73,7 @@ export function caseDebrief(study, hasPrior, done) {
   };
   const close = modal(T('Bewertung zu diesem Fall', 'Evaluation of this case') + ` – ${study.patient.name}`, [
     h('p.muted', T('Bitte bewerten Sie kurz, was Sie in diesem Fall bearbeitet haben. Nicht Bearbeitetes können Sie offen lassen; es wird beim nächsten Schließen erneut angeboten.', 'Please rate what you worked on in this case. Leave untouched tasks open; they are offered again the next time you close the case.')),
-    ...reg.map((c) => registrationCard(c, ev, 'd')), ...tasks.map((t) => taskCard(t, ev, true)),
+    ...orderedCards(tasks, reg, ev, 'd'),
     h('div.row', h('button.primary', { onclick: finish }, T('Speichern und weiter', 'Save and continue')))], { wide: true, onClose: finish, cls: 'eval' });
 }
 
@@ -82,20 +92,17 @@ export function taskDebrief(ids, title, done) {
 export function taskPanel(nav, study) {
   const ev = getEvaluation();
   const tasks = TASKS(), pid = study?.patient.id;
-  const mine = tasks.filter((t) => t.cases?.includes(pid)), others = tasks.filter((t) => !t.cases?.includes(pid));
-  const myReg = REGISTRATION_CASES().filter((c) => c.id === pid), otherReg = REGISTRATION_CASES().filter((c) => c.id !== pid);
-  const done = () => tasks.filter((t) => taskDone(ev, t)).length;
+  const mine = tasks.filter((t) => t.cases?.includes(pid));
+  const myReg = REGISTRATION_CASES().filter((c) => c.id === pid);
+  const done = () => mine.filter((t) => taskDone(ev, t)).length;
   const counter = h('span.muted', '');
-  const box = h('div.tasks.eval', { onchange: () => { counter.textContent = `${done()}/${tasks.length}`; } },
-    h('div.report-head', h('h3', T('Testaufgaben', 'Test tasks')), counter),
-    h('p.muted', T('Bearbeiten Sie die Aufgaben dieses Patienten und schließen Sie dann den Fall („‹ Worklist“) – dabei werden die Bewertungen abgefragt. Sie können sie auch gleich hier eintragen.', 'Work through the tasks of this patient, then close the case ("‹ Worklist") – the ratings are asked then. You may also enter them right here.')),
-    h('h3', `${T('Für diesen Patienten', 'For this patient')}${study ? ` (${study.patient.name})` : ''}`),
+  // Only the tasks of the open patient; all other tasks appear with their own patient.
+  const box = h('div.tasks.eval', { onchange: () => { counter.textContent = `${done()}/${mine.length}`; } },
+    h('div.report-head', h('h3', `${T('Aufgaben', 'Tasks')}${study ? ` – ${study.patient.name}` : ''}`), counter),
+    h('p.muted', T('Bearbeiten Sie die Aufgaben der Reihe nach und schließen Sie dann den Fall („‹ Arbeitsliste“) – dabei werden die Bewertungen abgefragt. Sie können sie auch gleich hier eintragen.', 'Work through the tasks in order, then close the case ("‹ Worklist") – the ratings are asked then. You may also enter them right here.')),
     mine.length || myReg.length ? null : h('p.muted', T('Für diesen Patienten gibt es keine Aufgabe.', 'There is no task for this patient.')),
-    myReg.map((c) => registrationCard(c, ev, 'c')), mine.map((t) => taskCard(t, ev, true)),
-    h('details.other-tasks', h('summary', `${T('Übrige Aufgaben (andere Patienten)', 'Other tasks (other patients)')} – ${others.length + otherReg.length}`),
-      others.map((t) => taskCard(t, ev, true)), otherReg.map((c) => registrationCard(c, ev, 'c'))),
-    h('button.primary', { onclick: () => nav('#/evaluation') }, T('Zum Abschlussfragebogen', 'Go to the final questionnaire')));
-  counter.textContent = `${done()}/${tasks.length}`;
+    orderedCards(mine, myReg, ev, 'c'));
+  counter.textContent = `${done()}/${mine.length}`;
   return box;
 }
 

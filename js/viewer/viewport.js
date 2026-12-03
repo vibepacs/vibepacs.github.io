@@ -437,10 +437,12 @@ export class Viewport {
 
   _zoomAt(pt, factor) {
     const v = this.view, c = this.canvas, z = clamp(v.zoom * factor, 0.1, 40), k = z / v.zoom;
+    this._panBefore = { x: v.panX, y: v.panY };
     v.panX = (pt.x - c.width / 2) * (1 - k) + v.panX * k;
     v.panY = (pt.y - c.height / 2) * (1 - k) + v.panY * k;
     v.zoom = z;
     this.draw();
+    this.hooks.onView?.(this, k, v.panX - this._panBefore.x * k, v.panY - this._panBefore.y * k);
   }
 
   _down(e) {
@@ -546,7 +548,7 @@ export class Viewport {
         this.setWindow(v.wc + dy * k, v.ww + dx * k);
         break;
       }
-      case 'pan': v.panX += dx; v.panY += dy; this.draw(); break;
+      case 'pan': v.panX += dx; v.panY += dy; this.draw(); this.hooks.onView?.(this, 1, dx, dy); break;
       case 'zoom': this._zoomAt(d.start, Math.exp(-dy * 0.006 / this._dpr)); break;
       case 'crosshair': this._setCursor(d.offset ? { x: ip.x + d.offset.x, y: ip.y + d.offset.y } : ip); break;
       case 'tilt': {

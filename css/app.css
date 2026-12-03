@@ -84,7 +84,7 @@ footer { padding-top: 8px; }
 .pill { display: inline-flex; gap: 5px; align-items: center; margin: 0; padding: 3px 8px; border: 1px solid var(--line); border-radius: 12px; color: var(--text); cursor: pointer; font-size: 12px; }
 .task-label { font-size: 12px; color: var(--muted); margin: 4px 0; }
 .task-comment { width: 100%; margin-top: 8px; font-size: 13px; }
-.tasks .task { margin-bottom: 8px; } .tasks .scale small { display: none; }
+.tasks .task { margin-bottom: 8px; } .tasks .scale small.mid, .tasks .scale small.end { display: none; } .scale small.legend { display: none; flex-basis: 100%; margin: 2px 0 0; } .tasks .scale small.legend { display: block; }
 .submit { text-align: center; }
 
 /* viewer */
@@ -224,3 +224,5 @@ td.actions { white-space: nowrap; } td.actions button + button { margin-left: 6p
 tr.clickable { cursor: pointer; }
 
 .demo-howto { background: var(--eval); color: var(--ev-ink); border-radius: 8px; padding: 10px 14px; } .demo-howto ol { margin: 6px 0 8px; padding-left: 20px; }
+.hide-ov .ov { display: none; }
+.scale small.end { margin: 0 4px; font-size: 11px; } .scale small.mid { opacity: .8; }
