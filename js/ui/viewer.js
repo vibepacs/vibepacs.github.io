@@ -2,6 +2,7 @@
 // synchronisation, report and evaluation side panel.
 import { T, h, toast, modal, download, fmtDate, fmtNum, dot, clamp, cross } from '../util.js';
 import { findStudy, priorsOf, stackOf, planeOf, pinSeries } from '../archive.js';
+import { fusionDialog } from './fusion.js';
 import { Viewport, allAnnotations, measure, worldToImage } from '../viewer/viewport.js';
 import { buildVolume, mprSet, obliqueSet, standardViews, rotateAbout } from '../viewer/volume.js';
 import { registerStacks } from '../viewer/register.js';
@@ -61,7 +62,7 @@ export function viewerScreen(root, studyUid, params, nav) {
       if (!g || !f) return null;
       const ok = c.a.x !== null && c.b.x !== null;
       return { frame: g, opacity: fu.opacity, flipX: r.flipX, flipY: r.flipY,
-        at: ok ? c.a : { x: f.cols / 2, y: f.rows / 2 }, from: ok ? c.b : { x: g.cols / 2, y: g.rows / 2 } };
+        at: ok ? { x: c.a.x + r.shift.x, y: c.a.y + r.shift.y } : { x: f.cols / 2 + r.shift.x, y: f.rows / 2 + r.shift.y }, from: ok ? c.b : { x: g.cols / 2, y: g.rows / 2 } };
     },
     // Synchronised viewports also share zoom and pan (same change applied to each).
     onView: (vp, k, dx, dy) => { if (!state.sync || state.mpr) return; for (const o of viewports) { if (o === vp || !o.frame) continue; o.view.zoom = clamp(o.view.zoom * k, 0.1, 40); o.view.panX = o.view.panX * k + dx; o.view.panY = o.view.panY * k + dy; o.draw(); } },
@@ -311,6 +312,36 @@ export function viewerScreen(root, studyUid, params, nav) {
   }
 
   // ----- comparison ---------------------------------------------------------------------
+  /** Same magnification and in-plane position in both viewports of a registered pair. */
+  function alignPrior(pair) {
+    const r = state.registration, [a, b] = viewports;
+    if (!r || !a?.frame || !b?.frame || (pair && r.pair !== pair)) return;
+    b.view.zoom = a.fitScale() * a.view.zoom / b.fitScale();
+    b.view.panX = a.view.panX; b.view.panY = a.view.panY;
+    const c = r.centroid(r.zOfA.get(a.index));
+    if (c.a.x !== null && c.b.x !== null) {
+      a._m = a.matrix(); b._m = b.matrix();
+      const pa = a.toCanvas({ x: c.a.x + r.shift.x, y: c.a.y + r.shift.y }), pb = b.toCanvas(c.b);
+      b.view.panX += (pa.x - a.canvas.width / 2) - (pb.x - b.canvas.width / 2);
+      b.view.panY += (pa.y - a.canvas.height / 2) - (pb.y - b.canvas.height / 2);
+    }
+    a.draw(); b.draw();
+  }
+  function openFusion() {
+    const r = state.registration, [a, b] = viewports;
+    if (!r || a?.set?.uid !== r.a || b?.set?.uid !== r.b) return;
+    countUse('fusion');
+    fusionDialog({ reg: r, framesA: r.framesA, framesB: r.framesB, index: a.index, winA: { wc: a.view.wc, ww: a.view.ww }, winB: { wc: b.view.wc, ww: b.view.ww },
+      dateA: a.set.study.date, dateB: b.set.study.date,
+      onAccept: async ({ dk, shift, index }) => {
+        const changed = dk !== r.dk || shift.x !== r.shift.x || shift.y !== r.shift.y;
+        r.dk = dk; r.shift = shift;
+        if (changed) { noteRegistration(r.pair, { corrected: true, correction: { slices: dk, dx: Number((shift.x * a.frame.colSpacing).toFixed(1)), dy: Number((shift.y * a.frame.rowSpacing).toFixed(1)) } }); countUse('fusion.adjust'); }
+        await a.show(index, true); await b.show(r.aToB(index), true);
+        setTimeout(() => alignPrior(r.pair), 60);
+        toast(changed ? T('Korrigierte Koregistrierung übernommen – beide Fenster laufen damit synchron.', 'Corrected co-registration accepted – both viewports are synchronised with it.') : T('Koregistrierung übernommen.', 'Co-registration accepted.'), 'ok');
+      } });
+  }
   async function compare() {
     const prior = priors.find((p) => p.date <= study.date) || priors[0];
     if (!prior) return;
@@ -326,9 +357,9 @@ export function viewerScreen(root, studyUid, params, nav) {
     countUse('compare'); audit('study.compare', { studyUid, prior: prior.uid });
     const [a, b] = viewports;
     status.textContent = T('Registriere Voruntersuchung …', 'Registering prior study …');
-    let reg = { ok: false }, fb = null;
+    let reg = { ok: false }, fa = null, fb = null;
     try {
-      let fa; [fa, fb] = await Promise.all([a.set.loadAll(), b.set.loadAll()]);
+      [fa, fb] = await Promise.all([a.set.loadAll(), b.set.loadAll()]);
       if (a.set.series !== cur || b.set.series !== match) { status.textContent = ''; return; }
       const t0 = performance.now();
       reg = registerStacks(fa, fb);
@@ -338,23 +369,13 @@ export function viewerScreen(root, studyUid, params, nav) {
     const pair = `${study.patient.id}:${study.date}/${prior.date}`;
     noteRegistration(pair, { auto: reg.ok, offset: reg.ok ? Math.round(reg.offset) : null, score: reg.ok ? Number(reg.score.toFixed(3)) : null, corrected: false });
     if (reg.ok) {
-      state.registration = { ...reg, a: a.set.uid, b: b.set.uid, pair, framesB: fb };
+      // aToB0/bToA0 = automatic result; dk and shift hold the reader's correction from the fusion window.
+      const r = state.registration = { ...reg, a: a.set.uid, b: b.set.uid, pair, framesA: fa, framesB: fb, aToB0: reg.aToB, bToA0: reg.bToA, dk: 0, shift: { x: 0, y: 0 } };
+      r.aToB = (i) => clamp(r.aToB0(i) + r.dk, 0, fb.length - 1);
+      r.bToA = (i) => r.bToA0(clamp(i - r.dk, 0, fb.length - 1));
       state.sync = true;
-      const zA = reg.zOfA.get(a.index);
-      await b.show(reg.aToB(a.index), true);
-      // Same magnification and in-plane position in both viewports.
-      setTimeout(() => {
-        if (!a.frame || !b.frame || state.registration?.pair !== pair) return;
-        b.view.zoom = a.fitScale() * a.view.zoom / b.fitScale();
-        const c = reg.centroid(zA);
-        if (c.a.x !== null && c.b.x !== null) {
-          a._m = a.matrix(); b._m = b.matrix();
-          const pa = a.toCanvas(c.a), pb = b.toCanvas(c.b);
-          b.view.panX += (pa.x - a.canvas.width / 2) - (pb.x - b.canvas.width / 2);
-          b.view.panY += (pa.y - a.canvas.height / 2) - (pb.y - b.canvas.height / 2);
-        }
-        b.draw();
-      }, 250);
+      await b.show(r.aToB(a.index), true);
+      setTimeout(() => alignPrior(pair), 250);
       toast(T('Voruntersuchung vom ', 'Prior study of ') + fmtDate(prior.date) + T(` automatisch registriert (Versatz ${Math.round(reg.offset)} mm, Übereinstimmung ${reg.score.toFixed(2)}). Synchrones Blättern aktiv. Korrektur: Sync aus, Schichten angleichen, Sync an.`, ` registered automatically (offset ${Math.round(reg.offset)} mm, agreement ${reg.score.toFixed(2)}). Synchronised scrolling is on. To correct: sync off, match slices, sync on.`), 'ok', 8000);
     } else {
       b.show(Math.round(a.index / Math.max(1, a.set.length - 1) * (b.set.length - 1)), true);
@@ -474,7 +495,8 @@ export function viewerScreen(root, studyUid, params, nav) {
         state.mpr?.views ? btn(T('Gerade', 'Straighten'), T('Kippung zurücksetzen', 'Reset tilt'), resetTilt) : null,
         btn(T('Vergleich', 'Compare'), T('Mit Voruntersuchung vergleichen', 'Compare with prior study'), compare, false, !priors.length),
         btn(icon('sync'), state.registration ? T('Synchron blättern (automatisch registriert)', 'Synchronised scrolling (registered automatically)') : T('Synchron blättern', 'Synchronised scrolling'), () => setSync(!state.sync), state.sync, viewports.length < 2 || !!state.mpr),
-        state.registration ? btn(T('Fusion', 'Fusion'), T('Überlagerung: registrierte Voruntersuchung farbig über die aktuelle Untersuchung legen (linkes Fenster)', 'Overlay: registered prior study in colour on top of the current study (left viewport)'), () => { state.fusion = { opacity: 0.5, ...state.fusion, on: !state.fusion?.on }; viewports[0].draw(); renderToolbar(); countUse('fusion'); }, !!state.fusion?.on) : null,
+        state.registration ? btn(T('Fusion', 'Fusion'), T('Fusionsfenster: beide Untersuchungen übereinander, Regler zwischen den Daten, Koregistrierung anpassen und übernehmen', 'Fusion window: both studies on top of each other, slider between the dates, adjust and accept the co-registration'), openFusion) : null,
+        state.registration ? btn(T('Overlay', 'Overlay'), T('Voruntersuchung orange über das linke Fenster legen', 'Blend the prior study in orange over the left viewport'), () => { state.fusion = { opacity: 0.5, ...state.fusion, on: !state.fusion?.on }; viewports[0].draw(); renderToolbar(); countUse('overlay.prior'); }, !!state.fusion?.on) : null,
         state.registration && state.fusion?.on ? h('input.fusion-opacity', { type: 'range', min: 0, max: 100, value: Math.round(state.fusion.opacity * 100), title: T('Deckkraft der Überlagerung', 'Overlay opacity'), oninput: (e) => { state.fusion.opacity = Number(e.target.value) / 100; viewports[0].draw(); } }) : null,
         state.registration ? h('span.reg', { title: T('Automatische Registrierung der Voruntersuchung', 'Automatic registration of the prior study') }, `REG ${state.registration.score.toFixed(2)}`) : null,
         btn(icon('reflines'), T('Referenzlinien', 'Reference lines'), () => { state.refLines = !state.refLines; viewports.forEach((x) => x.draw()); renderToolbar(); countUse('reflines'); }, state.refLines),
