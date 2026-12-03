@@ -226,3 +226,5 @@ tr.clickable { cursor: pointer; }
 .demo-howto { background: var(--eval); color: var(--ev-ink); border-radius: 8px; padding: 10px 14px; } .demo-howto ol { margin: 6px 0 8px; padding-left: 20px; }
 .hide-ov .ov { display: none; }
 .scale small.end { margin: 0 4px; font-size: 11px; } .scale small.mid { opacity: .8; }
+.series { position: relative; } .series .rename { position: absolute; top: 2px; right: 2px; opacity: .55; font-size: 13px; padding: 1px 5px; } .series .rename:hover { opacity: 1; }
+.fusion-opacity { width: 90px; accent-color: #ff9a1f; }

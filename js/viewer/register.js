@@ -135,6 +135,6 @@ export function registerStacks(framesA, framesB) {
   // which also holds when the two acquisitions are tilted differently.
   const zOfA = new Map(A.map((p) => [p.index, p.z])), zOfB = new Map(B.map((p) => [p.index, p.z]));
   const aToB = (i) => nearest(B, zOfA.get(i) + best.offset).index, bToA = (i) => nearest(A, zOfB.get(i) - best.offset).index;
-  return { ok: true, offset: best.offset, score: best.score, margin: best.score - second, axis, sign: Math.sign(align), aToB, bToA, zOfA,
+  return { ok: true, offset: best.offset, score: best.score, margin: best.score - second, axis, sign: Math.sign(align), aToB, bToA, zOfA, flipX, flipY,
     centroid: (zA) => ({ a: { x: ca(zA), y: cay(zA) }, b: { x: cb(zA + best.offset), y: cby(zA + best.offset) } }) };
 }

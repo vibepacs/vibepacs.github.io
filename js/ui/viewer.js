@@ -7,7 +7,7 @@ import { buildVolume, mprSet, obliqueSet, standardViews, rotateAbout } from '../
 import { registerStacks } from '../viewer/register.js';
 import { thumbnail } from '../viewer/render.js';
 import { DICT, TRANSFER_SYNTAX } from '../dicom/dict.js';
-import { audit, countUse, toggleKeyImage, getKeyImages, getPrefs, setPref, recordTiming, noteRegistration } from '../store.js';
+import { audit, countUse, toggleKeyImage, getKeyImages, getPrefs, setPref, recordTiming, noteRegistration, seriesName, setSeriesName } from '../store.js';
 import { icon } from '../icons.js';
 import { getSite, loc } from '../site.js';
 import { reportPanel } from './report.js';
@@ -25,10 +25,11 @@ const TOOLS = () => [
   ['pan', 'pan', T('Verschieben (P)', 'Pan (P)')], ['zoom', 'zoom', T('Zoom (Z)', 'Zoom (Z)')],
   ['length', 'length', T('Länge (L)', 'Length (L)')], ['angle', 'angle', T('Winkel (A)', 'Angle (A)')],
   ['ellipse', 'ellipse', T('Ellipsen-ROI (E)', 'Elliptical ROI (E)')], ['rect', 'rect', T('Rechteck-ROI (R)', 'Rectangular ROI (R)')],
+  ['freehand', 'freehand', T('Freihand-ROI (F)', 'Freehand ROI (F)')],
   ['probe', 'probe', T('Punktwert (H)', 'Point value (H)')], ['arrow', 'arrow', T('Pfeil/Text (T)', 'Arrow/text (T)')],
   ['crosshair', 'crosshair', T('3D-Fadenkreuz (C)', '3D crosshair (C)')],
 ];
-const KEYS = { s: 'scroll', w: 'wl', p: 'pan', z: 'zoom', l: 'length', a: 'angle', e: 'ellipse', r: 'rect', h: 'probe', t: 'arrow', c: 'crosshair' };
+const KEYS = { s: 'scroll', w: 'wl', p: 'pan', z: 'zoom', l: 'length', a: 'angle', e: 'ellipse', r: 'rect', h: 'probe', t: 'arrow', c: 'crosshair', f: 'freehand' };
 
 export function viewerScreen(root, studyUid, params, nav) {
   const study = findStudy(studyUid);
@@ -51,6 +52,17 @@ export function viewerScreen(root, studyUid, params, nav) {
     // Planes of all other viewports; the plane of the active viewport is emphasised.
     referenceFrames: (vp) => (state.refLines && !state.mpr ? viewports.filter((o) => o !== vp && o.frame && o.set).map((o) => ({ frame: o.frame, active: o === viewports[state.active], label: o.set.series?.description || '' })) : []),
     onActivate: (vp) => setActive(viewports.indexOf(vp)),
+    // Fusion: the registered prior slice blended over the current study (left viewport).
+    fusion: (vp) => {
+      const r = state.registration, fu = state.fusion;
+      if (!fu?.on || !r?.framesB || vp !== viewports[0] || vp.set?.uid !== r.a) return null;
+      const zA = r.zOfA.get(vp.index); if (zA === undefined) return null;
+      const g = r.framesB[r.aToB(vp.index)], c = r.centroid(zA), f = vp.frame;
+      if (!g || !f) return null;
+      const ok = c.a.x !== null && c.b.x !== null;
+      return { frame: g, opacity: fu.opacity, flipX: r.flipX, flipY: r.flipY,
+        at: ok ? c.a : { x: f.cols / 2, y: f.rows / 2 }, from: ok ? c.b : { x: g.cols / 2, y: g.rows / 2 } };
+    },
     // Synchronised viewports also share zoom and pan (same change applied to each).
     onView: (vp, k, dx, dy) => { if (!state.sync || state.mpr) return; for (const o of viewports) { if (o === vp || !o.frame) continue; o.view.zoom = clamp(o.view.zoom * k, 0.1, 40); o.view.panX = o.view.panX * k + dx; o.view.panY = o.view.panY * k + dy; o.draw(); } },
     onScroll: (vp) => { if (vp === viewports[state.active]) onActiveScroll(vp); },
@@ -142,8 +154,14 @@ export function viewerScreen(root, studyUid, params, nav) {
         const el = h('div.series', { draggable: true, dataset: { uid: se.uid }, title: T('Klicken oder in ein Fenster ziehen', 'Click or drag into a viewport'),
           onclick: () => loadSeries(state.active, st, se),
           ondragstart: (e) => e.dataTransfer.setData('text/plain', `${st.uid}|${se.uid}`) },
-          thumb, h('div.series-info', h('b', `${se.number ?? ''} ${se.description || se.modality}`.trim()),
-            h('span', `${se.modality} · ${se.instances.length} ${T('Bilder', 'images')}`)));
+          thumb, h('div.series-info', h('b', `${se.number ?? ''} ${seriesName(se) || se.modality}`.trim()),
+            h('span', `${se.modality} · ${se.instances.length} ${T('Bilder', 'images')}`)),
+          h('button.icon.rename', { title: T('Serie umbenennen (eigene Bezeichnung)', 'Rename series (own label)'), onclick: (e) => {
+            e.stopPropagation();
+            const n = window.prompt(T('Eigene Bezeichnung der Serie (leer = Original „', 'Own label for this series (empty = original "') + (se.description || se.modality) + T('“):', '"):'), seriesName(se));
+            if (n === null) return;
+            setSeriesName(se, n); countUse('series.rename'); renderSeriesPanel(); viewports.forEach((x) => x.draw());
+          } }, '✎'));
         box.append(el);
         const stack = stackOf(st, se);
         stack.getFrame(Math.floor((stack.length - 1) / 2)).then((f) => thumb.append(thumbnail(f))).catch(() => { thumb.textContent = '!'; });
@@ -308,9 +326,9 @@ export function viewerScreen(root, studyUid, params, nav) {
     countUse('compare'); audit('study.compare', { studyUid, prior: prior.uid });
     const [a, b] = viewports;
     status.textContent = T('Registriere Voruntersuchung …', 'Registering prior study …');
-    let reg = { ok: false };
+    let reg = { ok: false }, fb = null;
     try {
-      const [fa, fb] = await Promise.all([a.set.loadAll(), b.set.loadAll()]);
+      let fa; [fa, fb] = await Promise.all([a.set.loadAll(), b.set.loadAll()]);
       if (a.set.series !== cur || b.set.series !== match) { status.textContent = ''; return; }
       const t0 = performance.now();
       reg = registerStacks(fa, fb);
@@ -320,7 +338,7 @@ export function viewerScreen(root, studyUid, params, nav) {
     const pair = `${study.patient.id}:${study.date}/${prior.date}`;
     noteRegistration(pair, { auto: reg.ok, offset: reg.ok ? Math.round(reg.offset) : null, score: reg.ok ? Number(reg.score.toFixed(3)) : null, corrected: false });
     if (reg.ok) {
-      state.registration = { ...reg, a: a.set.uid, b: b.set.uid, pair };
+      state.registration = { ...reg, a: a.set.uid, b: b.set.uid, pair, framesB: fb };
       state.sync = true;
       const zA = reg.zOfA.get(a.index);
       await b.show(reg.aToB(a.index), true);
@@ -456,6 +474,8 @@ export function viewerScreen(root, studyUid, params, nav) {
         state.mpr?.views ? btn(T('Gerade', 'Straighten'), T('Kippung zurücksetzen', 'Reset tilt'), resetTilt) : null,
         btn(T('Vergleich', 'Compare'), T('Mit Voruntersuchung vergleichen', 'Compare with prior study'), compare, false, !priors.length),
         btn(icon('sync'), state.registration ? T('Synchron blättern (automatisch registriert)', 'Synchronised scrolling (registered automatically)') : T('Synchron blättern', 'Synchronised scrolling'), () => setSync(!state.sync), state.sync, viewports.length < 2 || !!state.mpr),
+        state.registration ? btn(T('Fusion', 'Fusion'), T('Überlagerung: registrierte Voruntersuchung farbig über die aktuelle Untersuchung legen (linkes Fenster)', 'Overlay: registered prior study in colour on top of the current study (left viewport)'), () => { state.fusion = { opacity: 0.5, ...state.fusion, on: !state.fusion?.on }; viewports[0].draw(); renderToolbar(); countUse('fusion'); }, !!state.fusion?.on) : null,
+        state.registration && state.fusion?.on ? h('input.fusion-opacity', { type: 'range', min: 0, max: 100, value: Math.round(state.fusion.opacity * 100), title: T('Deckkraft der Überlagerung', 'Overlay opacity'), oninput: (e) => { state.fusion.opacity = Number(e.target.value) / 100; viewports[0].draw(); } }) : null,
         state.registration ? h('span.reg', { title: T('Automatische Registrierung der Voruntersuchung', 'Automatic registration of the prior study') }, `REG ${state.registration.score.toFixed(2)}`) : null,
         btn(icon('reflines'), T('Referenzlinien', 'Reference lines'), () => { state.refLines = !state.refLines; viewports.forEach((x) => x.draw()); renderToolbar(); countUse('reflines'); }, state.refLines),
         btn(icon(state.cine ? 'pause' : 'play', true), T('Cine (Leertaste)', 'Cine (space)'), toggleCine, !!state.cine, !f || vp.set.length < 2)),
@@ -521,7 +541,7 @@ export function viewerScreen(root, studyUid, params, nav) {
   async function measurementText(m) {
     const f = await m.stack.getFrame(m.index);
     const r = measure(m.a, f);
-    const names = { length: T('Länge', 'Length'), angle: T('Winkel', 'Angle'), ellipse: 'ROI', rect: 'ROI', probe: T('Punktwert', 'Point value'), arrow: T('Markierung', 'Marker') };
+    const names = { length: T('Länge', 'Length'), angle: T('Winkel', 'Angle'), ellipse: 'ROI', rect: 'ROI', freehand: T('Freihand-ROI', 'Freehand ROI'), probe: T('Punktwert', 'Point value'), arrow: T('Markierung', 'Marker') };
     return `${names[m.a.type]}: ${String(r.text).replace(/\n/g, ', ')} (${m.label})`;
   }
 

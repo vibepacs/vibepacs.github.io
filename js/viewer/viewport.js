@@ -2,7 +2,7 @@
 // measurement tools. Coordinates: annotations live in image pixel space.
 import { T, h, clamp, fmtNum, fmtDate, add, scale, sub, dot, cross, orientationLabel, uid } from '../util.js';
 import { renderFrame } from './render.js';
-import { getAnnotations, saveAnnotations, countUse } from '../store.js';
+import { getAnnotations, saveAnnotations, countUse, seriesName } from '../store.js';
 
 const annCache = new Map();          // display-set uid -> { bySop }
 function annotationsOf(set) {
@@ -70,6 +70,33 @@ export function measure(a, f) {
     const mean = sum / n, sd = Math.sqrt(Math.max(0, sq / n - mean * mean));
     const u = f.units ? ' ' + f.units : '';
     return { area, mean, sd, min: mn, max: mx, n,
+      text: `${T('MW', 'Mean')} ${fmtNum(mean, 1)}${u}  SD ${fmtNum(sd, 1)}\nMin ${fmtNum(mn, 0)}  Max ${fmtNum(mx, 0)}\n${T('Fläche', 'Area')} ${areaTxt}` };
+  }
+  if (a.type === 'freehand') {
+    const P = a.p, n = P.length;
+    if (n < 3) return { text: '' };
+    let s2 = 0;
+    for (let i = 0; i < n; i++) { const p = P[i], q = P[(i + 1) % n]; s2 += p.x * q.y - q.x * p.y; }
+    const area = Math.abs(s2) / 2 * f.colSpacing * f.rowSpacing;
+    const areaTxt = f.calibrated ? `${fmtNum(area / 100, 2)} cm²` : `${fmtNum(area, 0)} px²`;
+    if (f.color) return { area, text: areaTxt };
+    // Scan-line fill: pixel centres inside the outline.
+    let cnt = 0, sum = 0, sq = 0, mn = Infinity, mx = -Infinity;
+    const y0 = Math.max(0, Math.floor(Math.min(...P.map((p) => p.y)))), y1 = Math.min(f.rows - 1, Math.ceil(Math.max(...P.map((p) => p.y))));
+    for (let y = y0; y <= y1; y++) {
+      const yc = y + 0.5, xs = [];
+      for (let i = 0; i < n; i++) { const p = P[i], q = P[(i + 1) % n]; if ((p.y <= yc) !== (q.y <= yc)) xs.push(p.x + (yc - p.y) / (q.y - p.y) * (q.x - p.x)); }
+      xs.sort((u, w) => u - w);
+      for (let k = 0; k + 1 < xs.length; k += 2) {
+        for (let x = Math.max(0, Math.ceil(xs[k] - 0.5)); x <= Math.min(f.cols - 1, Math.floor(xs[k + 1] - 0.5)); x++) {
+          const v = val(f.pixels[y * f.cols + x]);
+          cnt++; sum += v; sq += v * v; if (v < mn) mn = v; if (v > mx) mx = v;
+        }
+      }
+    }
+    if (!cnt) return { area, text: areaTxt };
+    const mean = sum / cnt, sd = Math.sqrt(Math.max(0, sq / cnt - mean * mean)), u = f.units ? ' ' + f.units : '';
+    return { area, mean, sd, min: mn, max: mx, n: cnt,
       text: `${T('MW', 'Mean')} ${fmtNum(mean, 1)}${u}  SD ${fmtNum(sd, 1)}\nMin ${fmtNum(mn, 0)}  Max ${fmtNum(mx, 0)}\n${T('Fläche', 'Area')} ${areaTxt}` };
   }
   return { text: '' };
@@ -196,6 +223,7 @@ export class Viewport {
     ctx.imageSmoothingEnabled = this.hooks.smoothing?.() !== false;
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(this.img, 0, 0);
+    this._drawFusion(ctx, m);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     this._dpr = dpr;
     this._drawReference(ctx);
@@ -203,6 +231,30 @@ export class Viewport {
     this._drawAnnotations(ctx);
     this._drawOrientation(ctx);
     this._drawScale(ctx);
+  }
+
+  /**
+   * Fusion: the registered slice of the other study, coloured and blended over this image.
+   * hooks.fusion(vp) -> { frame, opacity, at: {x,y} (this image), from: {x,y} (other image) } | null;
+   * `at` and `from` are the same anatomical point in both images (translation only).
+   */
+  _drawFusion(ctx, m) {
+    const fu = this.hooks.fusion?.(this), f = this.frame;
+    if (!fu?.frame || !fu.opacity) return;
+    const g = fu.frame, cv = this._fuCanvas || (this._fuCanvas = document.createElement('canvas'));
+    if (this._fuFrame !== g) {
+      renderFrame(g, g.wc ?? 128, g.ww ?? 256, false, cv);
+      const c2 = cv.getContext('2d');
+      c2.globalCompositeOperation = 'multiply'; c2.fillStyle = '#ff9a1f'; c2.fillRect(0, 0, cv.width, cv.height);
+      c2.globalCompositeOperation = 'source-over';
+      this._fuFrame = g;
+    }
+    const sx = (fu.flipX ? -1 : 1) * g.colSpacing / f.colSpacing, sy = (fu.flipY ? -1 : 1) * g.rowSpacing / f.rowSpacing;
+    ctx.save();
+    ctx.setTransform(m.translate(fu.at.x, fu.at.y).scale(sx, sy).translate(-fu.from.x, -fu.from.y));
+    ctx.globalAlpha = fu.opacity; ctx.globalCompositeOperation = 'screen';
+    ctx.drawImage(cv, 0, 0);
+    ctx.restore();
   }
 
   _line(ctx, pts, color, width = 1.5, dash = null) {
@@ -243,7 +295,8 @@ export class Viewport {
       const color = sel ? '#6ee7ff' : '#ffd84a';
       const P = a.p.map((p) => this.toCanvas(p));
       let labelAt = P[P.length - 1];
-      if (a.type === 'length') this._line(ctx, P, color);
+      if (a.type === 'freehand') { this._line(ctx, a === this.pending ? P : [...P, P[0]], color); labelAt = P.reduce((b, p) => (p.x + p.y > b.x + b.y ? p : b)); }
+      else if (a.type === 'length') this._line(ctx, P, color);
       else if (a.type === 'angle') this._line(ctx, P, color);
       else if (a.type === 'arrow') {
         this._line(ctx, P, color);
@@ -265,7 +318,7 @@ export class Viewport {
         }
         labelAt = corners.reduce((b, p) => (p.x + p.y > b.x + b.y ? p : b));
       }
-      if (sel) for (const p of P) { ctx.fillStyle = color; ctx.fillRect(p.x - 3 * this._dpr, p.y - 3 * this._dpr, 6 * this._dpr, 6 * this._dpr); }
+      if (sel && a.type !== 'freehand') for (const p of P) { ctx.fillStyle = color; ctx.fillRect(p.x - 3 * this._dpr, p.y - 3 * this._dpr, 6 * this._dpr, 6 * this._dpr); }
       const m = measure(a, f);
       if (m.text) this._text(ctx, m.text, labelAt.x + 8 * this._dpr, labelAt.y + 4 * this._dpr, color, 'left', true);
     }
@@ -371,7 +424,7 @@ export class Viewport {
     this.el.classList.remove('empty');
     const st = s.study, se = s.series, p = st.patient;
     o.tl.textContent = [p.name, `ID ${p.id}`, [p.sex, p.age].filter(Boolean).join(' · ')].filter(Boolean).join('\n');
-    o.tr.textContent = [fmtDate(st.date), st.description, s.kind === 'mpr' ? `${s.label} · ${se.description || ''}` : `${se.number ?? ''} ${se.description || ''}`.trim()].filter(Boolean).join('\n');
+    o.tr.textContent = [fmtDate(st.date), st.description, s.kind === 'mpr' ? `${s.label} · ${seriesName(se) || ''}` : `${se.number ?? ''} ${seriesName(se) || ''}`.trim()].filter(Boolean).join('\n');
     if (!f) { o.bl.textContent = T('Lade …', 'Loading …'); o.br.textContent = ''; return; }
     const v = this.view, lines = [`${T('Bild', 'Im')} ${this.index + 1}/${s.length}`];
     if (f.sliceThickness) lines.push(`${T('SD', 'ST')} ${fmtNum(f.sliceThickness, 1)} mm${f.slabCount > 1 ? ` (${f.slabMode.toUpperCase()})` : ''}`);
@@ -398,6 +451,12 @@ export class Viewport {
     const list = this.currentAnnotations(), r = HANDLE * this._dpr;
     for (const a of [...list].reverse()) {
       const P = a.p.map((p) => this.toCanvas(p));
+      if (a.type === 'freehand') {              // inside the outline: move as a whole
+        let inside = false;
+        for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i].y > pt.y) !== (P[j].y > pt.y) && pt.x < (P[j].x - P[i].x) * (pt.y - P[i].y) / (P[j].y - P[i].y) + P[i].x) inside = !inside;
+        if (inside) return { a, handle: -1 };
+        continue;
+      }
       for (let i = 0; i < P.length; i++) if (Math.hypot(P[i].x - pt.x, P[i].y - pt.y) <= r) return { a, handle: i };
       const near = (p, q) => {
         const L = Math.hypot(q.x - p.x, q.y - p.y) || 1;
@@ -482,6 +541,9 @@ export class Viewport {
       const a = { id: uid(), type: 'probe', p: [ip] };
       this.currentAnnotations().push(a); this.selected = a; this.drag = { kind: 'ann', a, handle: 0, last: ip, moved: true };
       countUse('tool.probe'); this._changed();
+    } else if (tool === 'freehand') {
+      this.pending = { id: uid(), type: 'freehand', p: [ip] };
+      this.drag = { kind: 'create', a: this.pending, start: pt, last: pt };
     } else if (['length', 'angle', 'ellipse', 'rect', 'arrow'].includes(tool)) {
       this.pending = { id: uid(), type: tool, p: [ip, { ...ip }] };
       this.drag = { kind: 'create', a: this.pending, start: pt, last: pt };
@@ -557,7 +619,9 @@ export class Viewport {
         d.angle = a;
         break;
       }
-      case 'create': d.a.p[1] = ip; this.draw(); break;
+      case 'create':
+        if (d.a.type === 'freehand') { if (Math.hypot(dx, dy) < 2 * this._dpr) return; d.a.p.push(ip); } else d.a.p[1] = ip;
+        this.draw(); break;
       case 'ann': {
         d.moved = true;
         if (d.handle >= 0) d.a.p[d.handle] = ip;
@@ -576,7 +640,7 @@ export class Viewport {
     if (!d) return;
     if (d.kind === 'create') {
       const a = d.a, P = a.p.map((p) => this.toCanvas(p));
-      if (Math.hypot(P[1].x - P[0].x, P[1].y - P[0].y) < 4 * this._dpr) { this.pending = null; this.draw(); return; }
+      if (a.type === 'freehand' ? a.p.length < 6 : Math.hypot(P[1].x - P[0].x, P[1].y - P[0].y) < 4 * this._dpr) { this.pending = null; this.draw(); return; }
       countUse('tool.' + a.type);
       if (a.type === 'angle') { a.p[2] = { ...a.p[1] }; a.stage = 2; this.draw(); return; }
       if (a.type === 'arrow') a.text = (window.prompt(T('Beschriftung (optional):', 'Label (optional):'), '') || '').slice(0, 80);

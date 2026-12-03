@@ -183,3 +183,12 @@ export const countViews = (list) => list.cases.reduce((a, c) => a + c.views.leng
 // --- user preferences ---------------------------------------------------------------
 export const getPrefs = () => read(ns('prefs'), {});
 export const setPref = (k, v) => write(ns('prefs'), { ...getPrefs(), [k]: v });
+
+// --- reader-defined series names ----------------------------------------------------------
+/** Name of a series: the reader's own label if set, otherwise the DICOM series description. */
+export const seriesName = (se) => getPrefs().seriesNames?.[se.uid] || se.description || '';
+export function setSeriesName(se, name) {
+  const all = { ...(getPrefs().seriesNames || {}) }, n = (name || '').trim().slice(0, 60);
+  if (n && n !== se.description) all[se.uid] = n; else delete all[se.uid];
+  setPref('seriesNames', all);
+}
