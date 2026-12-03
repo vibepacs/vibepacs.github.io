@@ -50,13 +50,15 @@ export function adminScreen(root, nav) {
     for (const file of e.target.files) { try { const d = JSON.parse(await file.text()); if (d.schema?.startsWith('vibepacs-evaluation')) evaluations.push(d); } catch { /* ignore */ } }
     renderResults();
   } });
+  const loadState = h('span.muted', '');
   async function loadRemote() {
+    loadState.textContent = T('Lade Ergebnisse vom Server …', 'Loading results from the server …');
     try {
       const all = await fetchAllRemote();
       serverRows = all;
       evaluations = all.filter((r) => r.kind === 'evaluation').map((r) => r.data).filter((e) => e.schema?.startsWith('vibepacs-evaluation'));
-      toast(`${evaluations.length} ${T('Bewertungen geladen', 'evaluations loaded')}`, 'ok');
-    } catch (e) { toast(T('Abruf fehlgeschlagen: ', 'Fetch failed: ') + e.message, 'error'); }
+      loadState.textContent = `${T('Stand', 'As of')} ${new Date().toLocaleTimeString()} – ${latest(evaluations).length} ${T('Rater', 'raters')}, ${all.length} ${T('gespeicherte Einträge', 'stored records')}`;
+    } catch (e) { loadState.textContent = T('Abruf fehlgeschlagen: ', 'Fetch failed: ') + e.message; toast(T('Abruf fehlgeschlagen: ', 'Fetch failed: ') + e.message, 'error'); }
     renderResults();
   }
   const latestPerReader = () => latest(evaluations);
@@ -166,7 +168,7 @@ export function adminScreen(root, nav) {
   page.append(
     h('header.page-head', h('button.back', { onclick: () => nav('#/worklist') }, '‹ ' + T('Arbeitsliste', 'Worklist')), h('h1', T('Verwaltung', 'Administration'))),
     h('section', h('h2', T('Ergebnisse der Reader-Studie', 'Reader study results')),
-      h('div.row', h('button.primary', { disabled: !remoteConfigured(), onclick: loadRemote }, T('Vom Server laden', 'Load from server')),
+      h('div.row', h('button.primary', { disabled: !remoteConfigured(), onclick: loadRemote }, T('Aktualisieren', 'Refresh')), loadState,
         addFiles, h('button', { onclick: () => addFiles.click() }, T('Bewertungsdateien hinzufügen (.json)', 'Add evaluation files (.json)')),
         h('button', { onclick: () => { const e = getEvaluation(); evaluations.push({ schema: 'vibepacs-evaluation/2', reader: currentUser().id, saved: new Date().toISOString(), partial: !e.submitted, ...e }); renderResults(); } }, T('Eigene Bewertung hinzufügen', 'Add own evaluation'))),
       results),
@@ -187,5 +189,6 @@ export function adminScreen(root, nav) {
   );
   renderResults();
   root.append(page);
+  if (remoteConfigured()) loadRemote();          // results are shown right away
   return () => {};
 }
